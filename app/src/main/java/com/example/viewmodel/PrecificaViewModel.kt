@@ -172,7 +172,11 @@ class PrecificaViewModel(
         visiting.remove(recipeId)
 
         val ingredientsSum = lines.sumOf { it.lineCost }
-        val totalGasMinutes = lines.sumOf { it.gasMinutes }
+        val totalGasMinutes = if (rel.recipe.gasMinutes > 0) {
+            rel.recipe.gasMinutes
+        } else {
+            lines.sumOf { it.gasMinutes }
+        }
         val breakdown = PricingCalculator.calculateBreakdown(
             ingredientsCost = ingredientsSum,
             packagingCost = rel.recipe.packagingCost,
@@ -313,6 +317,72 @@ class PrecificaViewModel(
         viewModelScope.launch {
             settingsRepository.updateSettings(settings)
             _feedbackMessage.value = "Configurações salvas!"
+        }
+    }
+
+    fun addProductCategory(name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty() || clean.equals("Todos", ignoreCase = true)) return
+        val current = uiState.value.settings.productCategories
+        if (current.any { it.equals(clean, ignoreCase = true) }) return
+        viewModelScope.launch {
+            settingsRepository.updateProductCategories(current + clean)
+            _feedbackMessage.value = "Categoria adicionada!"
+        }
+    }
+
+    fun renameProductCategory(oldName: String, newName: String) {
+        val clean = newName.trim()
+        if (clean.isEmpty() || clean.equals("Todos", ignoreCase = true)) return
+        val current = uiState.value.settings.productCategories
+        if (current.any { it.equals(clean, ignoreCase = true) && !it.equals(oldName, ignoreCase = true) }) return
+        val updated = current.map { if (it == oldName) clean else it }
+        viewModelScope.launch {
+            settingsRepository.updateProductCategories(updated)
+            repository.renameProductCategory(oldName, clean)
+            _feedbackMessage.value = "Categoria atualizada!"
+        }
+    }
+
+    fun deleteProductCategory(name: String) {
+        val current = uiState.value.settings.productCategories
+        if (current.size <= 1) return
+        viewModelScope.launch {
+            settingsRepository.updateProductCategories(current.filterNot { it == name })
+            _feedbackMessage.value = "Categoria removida."
+        }
+    }
+
+    fun addIngredientCategory(name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty() || clean.equals("Todos", ignoreCase = true)) return
+        val current = uiState.value.settings.ingredientCategories
+        if (current.any { it.equals(clean, ignoreCase = true) }) return
+        viewModelScope.launch {
+            settingsRepository.updateIngredientCategories(current + clean)
+            _feedbackMessage.value = "Categoria adicionada!"
+        }
+    }
+
+    fun renameIngredientCategory(oldName: String, newName: String) {
+        val clean = newName.trim()
+        if (clean.isEmpty() || clean.equals("Todos", ignoreCase = true)) return
+        val current = uiState.value.settings.ingredientCategories
+        if (current.any { it.equals(clean, ignoreCase = true) && !it.equals(oldName, ignoreCase = true) }) return
+        val updated = current.map { if (it == oldName) clean else it }
+        viewModelScope.launch {
+            settingsRepository.updateIngredientCategories(updated)
+            repository.renameIngredientCategory(oldName, clean)
+            _feedbackMessage.value = "Categoria atualizada!"
+        }
+    }
+
+    fun deleteIngredientCategory(name: String) {
+        val current = uiState.value.settings.ingredientCategories
+        if (current.size <= 1) return
+        viewModelScope.launch {
+            settingsRepository.updateIngredientCategories(current.filterNot { it == name })
+            _feedbackMessage.value = "Categoria removida."
         }
     }
 

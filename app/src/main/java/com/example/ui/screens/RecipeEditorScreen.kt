@@ -60,6 +60,7 @@ import com.example.data.preferences.BusinessSettings
 import com.example.domain.MeasurementUnit
 import com.example.domain.PricingCalculator
 import com.example.ui.components.EditablePercentSlider
+import com.example.ui.components.ManageCategoriesDialog
 import com.example.ui.components.MoneyText
 import com.example.ui.components.ProductPhotoPickerSection
 import com.example.viewmodel.PricedRecipe
@@ -67,19 +68,16 @@ import kotlin.math.roundToInt
 
 private sealed class DraftItem {
     abstract val quantityUsed: Double
-    abstract val gasMinutes: Int
 
     data class IngredientItem(
         val ingredient: IngredientEntity,
         override val quantityUsed: Double,
-        val unitUsed: MeasurementUnit,
-        override val gasMinutes: Int
+        val unitUsed: MeasurementUnit
     ) : DraftItem()
 
     data class ProductItem(
         val product: PricedRecipe,
-        override val quantityUsed: Double,
-        override val gasMinutes: Int
+        override val quantityUsed: Double
     ) : DraftItem()
 }
 
@@ -92,10 +90,20 @@ fun RecipeEditorScreen(
     settings: BusinessSettings,
     onSave: (RecipeEntity, List<RecipeIngredientEntity>) -> Unit,
     onQuickAddIngredient: (String, String, Double, String, Double) -> Unit,
+    onAddProductCategory: (String) -> Unit,
+    onRenameProductCategory: (String, String) -> Unit,
+    onDeleteProductCategory: (String) -> Unit,
+    onAddIngredientCategory: (String) -> Unit,
+    onRenameIngredientCategory: (String, String) -> Unit,
+    onDeleteIngredientCategory: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val editableCategories = remember { PRODUCT_CATEGORIES.filter { it != "Todos" } }
+    val editableCategories = remember(settings.productCategories, existingRecipe?.recipe?.category) {
+        val base = settings.productCategories.ifEmpty { listOf("Brigadeiros") }
+        val existingCat = existingRecipe?.recipe?.category
+        if (existingCat != null && existingCat.isNotBlank() && existingCat !in base) base + existingCat else base
+    }
 
     var name by remember(existingRecipe?.recipe?.id) {
         mutableStateOf(existingRecipe?.recipe?.name ?: "")
@@ -111,6 +119,12 @@ fun RecipeEditorScreen(
     }
     var prepMinutesText by remember(existingRecipe?.recipe?.id) {
         mutableStateOf((existingRecipe?.recipe?.prepTimeMinutes ?: 45).toString())
+    }
+    var gasMinutesText by remember(existingRecipe?.recipe?.id) {
+        val initialGas = existingRecipe?.let {
+            if (it.recipe.gasMinutes > 0) it.recipe.gasMinutes else it.breakdown.totalGasMinutes
+        } ?: 0
+        mutableStateOf(if (initialGas == 0) "" else initialGas.toString())
     }
     var packagingCostText by remember(existingRecipe?.recipe?.id) {
         mutableStateOf(existingRecipe?.recipe?.packagingCost?.toString() ?: "0")
@@ -137,12 +151,12 @@ fun RecipeEditorScreen(
                 if (line.isProduct) {
                     val prod = allProducts.firstOrNull { it.recipe.id == line.subRecipeId }
                     if (prod != null) {
-                        add(DraftItem.ProductItem(prod, line.quantityUsed, line.gasMinutes))
+                        add(DraftItem.ProductItem(prod, line.quantityUsed))
                     }
                 } else {
                     val entity = allIngredients.firstOrNull { it.id == line.ingredientId }
                     if (entity != null) {
-                        add(DraftItem.IngredientItem(entity, line.quantityUsed, line.unitUsed, line.gasMinutes))
+                        add(DraftItem.IngredientItem(entity, line.quantityUsed, line.unitUsed))
                     }
                 }
             }
@@ -151,6 +165,8 @@ fun RecipeEditorScreen(
 
     var showItemPicker by remember { mutableStateOf(false) }
     var showQuickIngredientDialog by remember { mutableStateOf(false) }
+    var showProductCategoryManager by remember { mutableStateOf(false) }
+    var showIngredientCategoryManager by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     val availableSubProducts = remember(allProducts, existingRecipe?.recipe?.id) {
@@ -159,6 +175,7 @@ fun RecipeEditorScreen(
 
     val parsedYield = yieldQuantityText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0
     val parsedMinutes = prepMinutesText.toIntOrNull()?.coerceAtLeast(0) ?: 0
+    val parsedGasMinutes = gasMinutesText.toIntOrNull()?.coerceAtLeast(0) ?: 0
     val parsedPackaging = packagingCostText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
 
     val ingredientsCost = draftLines.sumOf { line ->
@@ -173,7 +190,6 @@ fun RecipeEditorScreen(
             is DraftItem.ProductItem -> line.quantityUsed * line.product.breakdown.unitCost
         }
     }
-    val totalGasMinutes = draftLines.sumOf { it.gasMinutes }
 
     val liveBreakdown = PricingCalculator.calculateBreakdown(
         ingredientsCost = ingredientsCost,
@@ -185,7 +201,7 @@ fun RecipeEditorScreen(
         cardFeePercent = cardFeePercent,
         yieldQuantity = parsedYield,
         yieldUnit = yieldUnit,
-        gasMinutes = totalGasMinutes,
+        gasMinutes = parsedGasMinutes,
         gasCostPerMinute = settings.gasCostPerMinute
     )
 
@@ -215,6 +231,7 @@ fun RecipeEditorScreen(
                                     yieldQuantity = parsedYield,
                                     yieldUnit = yieldUnit.trim().ifBlank { "un" },
                                     prepTimeMinutes = parsedMinutes,
+                                    gasMinutes = parsedGasMinutes,
                                     packagingCost = parsedPackaging,
                                     overheadPercent = overheadPercent,
                                     profitMarkupPercent = profitMarkupPercent,
@@ -231,7 +248,7 @@ fun RecipeEditorScreen(
                                             subRecipeId = null,
                                             quantityUsed = line.quantityUsed,
                                             unitUsed = line.unitUsed.symbol,
-                                            gasMinutes = line.gasMinutes
+                                            gasMinutes = 0
                                         )
                                         is DraftItem.ProductItem -> RecipeIngredientEntity(
                                             recipeId = currentId,
@@ -240,7 +257,7 @@ fun RecipeEditorScreen(
                                             subRecipeId = line.product.recipe.id,
                                             quantityUsed = line.quantityUsed,
                                             unitUsed = MeasurementUnit.UNITS.symbol,
-                                            gasMinutes = line.gasMinutes
+                                            gasMinutes = 0
                                         )
                                     }
                                 }
@@ -336,8 +353,19 @@ fun RecipeEditorScreen(
             }
 
             item {
-                Text("Categoria", style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Categoria", style = MaterialTheme.typography.labelLarge)
+                    TextButton(
+                        onClick = { showProductCategoryManager = true },
+                        modifier = Modifier.testTag("editor_manage_categories_btn")
+                    ) {
+                        Text("Editar categorias")
+                    }
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(editableCategories) { cat ->
                         FilterChip(
@@ -460,100 +488,79 @@ fun RecipeEditorScreen(
                         tonalElevation = 1.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "$qtyUnitText  •  ${PricingCalculator.formatBrl(cost)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { draftLines.removeAt(index) }
-                                ) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remover item")
-                                }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "$qtyUnitText  •  ${PricingCalculator.formatBrl(cost)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
-
-                            val gasText = if (line.gasMinutes == 0) "" else line.gasMinutes.toString()
-                            OutlinedTextField(
-                                value = gasText,
-                                onValueChange = { raw ->
-                                    val digits = raw.filter { it.isDigit() }
-                                    val mins = digits.toIntOrNull() ?: 0
-                                    draftLines[index] = when (line) {
-                                        is DraftItem.IngredientItem -> line.copy(gasMinutes = mins)
-                                        is DraftItem.ProductItem -> line.copy(gasMinutes = mins)
-                                    }
-                                },
-                                label = { Text("Tempo de preparo / uso do gás (min)") },
-                                placeholder = { Text("0") },
-                                suffix = {
-                                    val gCost = line.gasMinutes * settings.gasCostPerMinute
-                                    Text(PricingCalculator.formatBrl(gCost))
-                                },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("ingredient_gas_minutes_$index")
-                            )
+                            IconButton(
+                                onClick = { draftLines.removeAt(index) }
+                            ) {
+                                Icon(Icons.Default.Delete, contentDescription = "Remover item")
+                            }
                         }
                     }
                 }
             }
 
-            // Production & Packaging (explicitly specifying Mão de Obra)
+            // Production, Labor, Gas & Packaging
             item {
                 Text("Produção e Embalagem", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = prepMinutesText,
+                            onValueChange = { prepMinutesText = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Tempo de mão de obra (min)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("product_labor_minutes_input")
+                        )
+                        OutlinedTextField(
+                            value = packagingCostText,
+                            onValueChange = { packagingCostText = it },
+                            label = { Text("Embalagem (R$)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("product_packaging_input")
+                        )
+                    }
                     OutlinedTextField(
-                        value = prepMinutesText,
-                        onValueChange = { prepMinutesText = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Tempo de mão de obra (min)") },
+                        value = gasMinutesText,
+                        onValueChange = { gasMinutesText = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Tempo de preparo / uso do gás (min)") },
+                        placeholder = { Text("0") },
+                        suffix = {
+                            Text(PricingCalculator.formatBrl(liveBreakdown.gasCost))
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier
-                            .weight(1f)
-                            .testTag("product_labor_minutes_input")
-                    )
-                    OutlinedTextField(
-                        value = packagingCostText,
-                        onValueChange = { packagingCostText = it },
-                        label = { Text("Embalagem (R$)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("product_packaging_input")
-                    )
-                }
-                if (totalGasMinutes > 0) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Tempo total de gás nos ingredientes: $totalGasMinutes min (${PricingCalculator.formatBrl(liveBreakdown.gasCost)})",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary
+                            .fillMaxWidth()
+                            .testTag("product_gas_minutes_input")
                     )
                 }
             }
@@ -626,12 +633,12 @@ fun RecipeEditorScreen(
             allIngredients = allIngredients,
             allProducts = availableSubProducts,
             onDismiss = { showItemPicker = false },
-            onSelectIngredient = { ing, qty, unit, gasMins ->
-                draftLines.add(DraftItem.IngredientItem(ing, qty, unit, gasMins))
+            onSelectIngredient = { ing, qty, unit ->
+                draftLines.add(DraftItem.IngredientItem(ing, qty, unit))
                 showItemPicker = false
             },
-            onSelectProduct = { prod, qty, gasMins ->
-                draftLines.add(DraftItem.ProductItem(prod, qty, gasMins))
+            onSelectProduct = { prod, qty ->
+                draftLines.add(DraftItem.ProductItem(prod, qty))
                 showItemPicker = false
             },
             onOpenCreateNewIngredient = {
@@ -644,11 +651,46 @@ fun RecipeEditorScreen(
     if (showQuickIngredientDialog) {
         IngredientFormDialog(
             initial = null,
+            categories = settings.ingredientCategories,
+            onManageCategories = { showIngredientCategoryManager = true },
             onDismiss = { showQuickIngredientDialog = false },
             onConfirm = { ingName, ingCat, packQty, packUnit, packPrice ->
                 onQuickAddIngredient(ingName, ingCat, packQty, packUnit, packPrice)
                 showQuickIngredientDialog = false
             }
+        )
+    }
+
+    if (showProductCategoryManager) {
+        ManageCategoriesDialog(
+            title = "Categorias de Produtos",
+            categories = settings.productCategories,
+            onAddCategory = { newCat ->
+                onAddProductCategory(newCat)
+                category = newCat.trim()
+            },
+            onRenameCategory = { oldName, newName ->
+                if (category == oldName) category = newName.trim()
+                onRenameProductCategory(oldName, newName)
+            },
+            onDeleteCategory = { removed ->
+                onDeleteProductCategory(removed)
+                if (category == removed) {
+                    category = settings.productCategories.firstOrNull { it != removed } ?: category
+                }
+            },
+            onDismiss = { showProductCategoryManager = false }
+        )
+    }
+
+    if (showIngredientCategoryManager) {
+        ManageCategoriesDialog(
+            title = "Categorias de Insumos",
+            categories = settings.ingredientCategories,
+            onAddCategory = onAddIngredientCategory,
+            onRenameCategory = onRenameIngredientCategory,
+            onDeleteCategory = onDeleteIngredientCategory,
+            onDismiss = { showIngredientCategoryManager = false }
         )
     }
 }
@@ -658,15 +700,14 @@ private fun PickIngredientOrProductDialog(
     allIngredients: List<IngredientEntity>,
     allProducts: List<PricedRecipe>,
     onDismiss: () -> Unit,
-    onSelectIngredient: (IngredientEntity, Double, MeasurementUnit, Int) -> Unit,
-    onSelectProduct: (PricedRecipe, Double, Int) -> Unit,
+    onSelectIngredient: (IngredientEntity, Double, MeasurementUnit) -> Unit,
+    onSelectProduct: (PricedRecipe, Double) -> Unit,
     onOpenCreateNewIngredient: () -> Unit
 ) {
     var mode by remember { mutableIntStateOf(0) } // 0 = Insumo, 1 = Produto
     var selectedIngredient by remember { mutableStateOf(allIngredients.firstOrNull()) }
     var selectedProduct by remember { mutableStateOf(allProducts.firstOrNull()) }
     var qtyText by remember { mutableStateOf("100") }
-    var gasMinutesText by remember { mutableStateOf("0") }
     var selectedUnit by remember(selectedIngredient) {
         mutableStateOf(
             selectedIngredient?.let {
@@ -758,24 +799,14 @@ private fun PickIngredientOrProductDialog(
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = qtyText,
-                                onValueChange = { qtyText = it },
-                                label = { Text("Qtd. usada") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = gasMinutesText,
-                                onValueChange = { gasMinutesText = it.filter { c -> c.isDigit() } },
-                                label = { Text("Gás (min)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                modifier = Modifier.weight(0.9f)
-                            )
-                        }
+                        OutlinedTextField(
+                            value = qtyText,
+                            onValueChange = { qtyText = it },
+                            label = { Text("Quantidade usada") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         val compatibleUnits = selectedIngredient?.let {
                             MeasurementUnit.fromSymbol(it.packageUnit).compatibleUnits()
@@ -828,24 +859,14 @@ private fun PickIngredientOrProductDialog(
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = qtyText,
-                                onValueChange = { qtyText = it },
-                                label = { Text("Qtd. (unid.)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = gasMinutesText,
-                                onValueChange = { gasMinutesText = it.filter { c -> c.isDigit() } },
-                                label = { Text("Gás (min)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                modifier = Modifier.weight(0.9f)
-                            )
-                        }
+                        OutlinedTextField(
+                            value = qtyText,
+                            onValueChange = { qtyText = it },
+                            label = { Text("Quantidade (unid.)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -856,12 +877,11 @@ private fun PickIngredientOrProductDialog(
                 Button(
                     onClick = {
                         val qty = qtyText.replace(',', '.').toDoubleOrNull() ?: 0.0
-                        val gasMins = gasMinutesText.toIntOrNull() ?: 0
                         if (qty > 0.0) {
                             if (mode == 0) {
-                                onSelectIngredient(selectedIngredient!!, qty, selectedUnit, gasMins)
+                                onSelectIngredient(selectedIngredient!!, qty, selectedUnit)
                             } else {
-                                onSelectProduct(selectedProduct!!, qty, gasMins)
+                                onSelectProduct(selectedProduct!!, qty)
                             }
                         }
                     },

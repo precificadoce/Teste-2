@@ -26,6 +26,7 @@ data class RecipeEntity(
     val yieldQuantity: Double,
     val yieldUnit: String,
     val prepTimeMinutes: Int,
+    val gasMinutes: Int = 0,
     val packagingCost: Double,
     val overheadPercent: Double,
     val profitMarkupPercent: Double,

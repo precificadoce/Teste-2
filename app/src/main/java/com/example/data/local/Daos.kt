@@ -36,6 +36,9 @@ interface IngredientDao {
 
     @Query("SELECT COUNT(*) FROM recipe_ingredients WHERE ingredientId = :ingredientId")
     suspend fun countRecipeUsages(ingredientId: Long): Int
+
+    @Query("UPDATE ingredients SET category = :newCategory WHERE category = :oldCategory")
+    suspend fun renameCategory(oldCategory: String, newCategory: String)
 }
 
 @Dao
@@ -67,6 +70,9 @@ interface RecipeDao {
 
     @Query("DELETE FROM recipes WHERE id = :recipeId")
     suspend fun deleteRecipeById(recipeId: Long)
+
+    @Query("UPDATE recipes SET category = :newCategory WHERE category = :oldCategory")
+    suspend fun renameCategory(oldCategory: String, newCategory: String)
 
     @Query("DELETE FROM recipe_ingredients WHERE recipeId = :recipeId")
     suspend fun deleteRecipeIngredients(recipeId: Long)

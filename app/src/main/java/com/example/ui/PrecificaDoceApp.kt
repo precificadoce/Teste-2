@@ -263,22 +263,30 @@ fun PrecificaDoceApp(
                         composable(NavRoutes.PRODUCTS) {
                             RecipesScreen(
                                 recipes = uiState.recipes,
+                                categories = uiState.settings.productCategories,
                                 hasIngredients = uiState.ingredients.isNotEmpty(),
                                 onCreateProduct = { navController.navigate(NavRoutes.productEditor(0L)) },
                                 onOpenDetail = { id -> navController.navigate(NavRoutes.productDetail(id)) },
-                                onLoadStarterCatalog = { viewModel.loadStarterCatalog() }
+                                onLoadStarterCatalog = { viewModel.loadStarterCatalog() },
+                                onAddCategory = { viewModel.addProductCategory(it) },
+                                onRenameCategory = { oldName, newName -> viewModel.renameProductCategory(oldName, newName) },
+                                onDeleteCategory = { viewModel.deleteProductCategory(it) }
                             )
                         }
 
                         composable(NavRoutes.INGREDIENTS) {
                             IngredientsScreen(
                                 ingredients = uiState.ingredients,
+                                categories = uiState.settings.ingredientCategories,
                                 onSaveIngredient = { id, name, cat, qty, unit, price ->
                                     viewModel.saveIngredient(id, name, cat, qty, unit, price)
                                 },
                                 onDeleteIngredient = { viewModel.deleteIngredient(it) },
                                 countUsages = { viewModel.countIngredientUsages(it) },
                                 onLoadStarterCatalog = { viewModel.loadStarterCatalog() },
+                                onAddCategory = { viewModel.addIngredientCategory(it) },
+                                onRenameCategory = { oldName, newName -> viewModel.renameIngredientCategory(oldName, newName) },
+                                onDeleteCategory = { viewModel.deleteIngredientCategory(it) },
                                 openCreateTrigger = openIngredientDialogTrigger
                             )
                         }
@@ -299,6 +307,12 @@ fun PrecificaDoceApp(
                             SettingsScreen(
                                 settings = uiState.settings,
                                 onSaveSettings = { viewModel.updateSettings(it) },
+                                onAddProductCategory = { viewModel.addProductCategory(it) },
+                                onRenameProductCategory = { oldName, newName -> viewModel.renameProductCategory(oldName, newName) },
+                                onDeleteProductCategory = { viewModel.deleteProductCategory(it) },
+                                onAddIngredientCategory = { viewModel.addIngredientCategory(it) },
+                                onRenameIngredientCategory = { oldName, newName -> viewModel.renameIngredientCategory(oldName, newName) },
+                                onDeleteIngredientCategory = { viewModel.deleteIngredientCategory(it) },
                                 onBack = { navController.popBackStack() }
                             )
                         }
@@ -361,6 +375,12 @@ fun PrecificaDoceApp(
                                 onQuickAddIngredient = { name, cat, qty, unit, price ->
                                     viewModel.saveIngredient(0L, name, cat, qty, unit, price)
                                 },
+                                onAddProductCategory = { viewModel.addProductCategory(it) },
+                                onRenameProductCategory = { oldName, newName -> viewModel.renameProductCategory(oldName, newName) },
+                                onDeleteProductCategory = { viewModel.deleteProductCategory(it) },
+                                onAddIngredientCategory = { viewModel.addIngredientCategory(it) },
+                                onRenameIngredientCategory = { oldName, newName -> viewModel.renameIngredientCategory(oldName, newName) },
+                                onDeleteIngredientCategory = { viewModel.deleteIngredientCategory(it) },
                                 onBack = { navController.popBackStack() }
                             )
                         }

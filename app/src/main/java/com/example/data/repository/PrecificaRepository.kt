@@ -59,6 +59,14 @@ class PrecificaRepository(
         recipeDao.deleteRecipeById(recipeId)
     }
 
+    suspend fun renameIngredientCategory(oldCategory: String, newCategory: String) {
+        ingredientDao.renameCategory(oldCategory, newCategory)
+    }
+
+    suspend fun renameProductCategory(oldCategory: String, newCategory: String) {
+        recipeDao.renameCategory(oldCategory, newCategory)
+    }
+
     suspend fun saveQuote(
         quote: OrderQuoteEntity,
         items: List<OrderQuoteItemEntity>
@@ -162,6 +170,7 @@ class PrecificaRepository(
                 yieldQuantity = 30.0,
                 yieldUnit = "unidades",
                 prepTimeMinutes = 45,
+                gasMinutes = 18,
                 packagingCost = 9.50,
                 overheadPercent = 15.0,
                 profitMarkupPercent = 110.0,
@@ -169,7 +178,7 @@ class PrecificaRepository(
                 notes = "Peso padrão de 18g boleado com forminha 4 pétalas."
             ),
             items = listOf(
-                RecipeIngredientEntity(0, 0, RecipeIngredientEntity.TYPE_INGREDIENT, leiteCondensadoId, null, 395.0, "g", 18),
+                RecipeIngredientEntity(0, 0, RecipeIngredientEntity.TYPE_INGREDIENT, leiteCondensadoId, null, 395.0, "g", 0),
                 RecipeIngredientEntity(0, 0, RecipeIngredientEntity.TYPE_INGREDIENT, cremeLeiteId, null, 100.0, "g", 0),
                 RecipeIngredientEntity(0, 0, RecipeIngredientEntity.TYPE_INGREDIENT, manteigaId, null, 20.0, "g", 0),
                 RecipeIngredientEntity(0, 0, RecipeIngredientEntity.TYPE_INGREDIENT, chocolate50Id, null, 45.0, "g", 0),
@@ -184,6 +193,7 @@ class PrecificaRepository(
                 yieldQuantity = 16.0,
                 yieldUnit = "pedaços",
                 prepTimeMinutes = 55,
+                gasMinutes = 25,
                 packagingCost = 14.40,
                 overheadPercent = 18.0,
                 profitMarkupPercent = 100.0,
@@ -191,7 +201,7 @@ class PrecificaRepository(
                 notes = "Forma 20x20cm cortada em 16 quadrados embalados individualmente."
             ),
             items = listOf(
-                RecipeIngredientEntity(0, 0, RecipeIngredientEntity.TYPE_INGREDIENT, chocolateNobreId, null, 250.0, "g", 25),
+                RecipeIngredientEntity(0, 0, RecipeIngredientEntity.TYPE_INGREDIENT, chocolateNobreId, null, 250.0, "g", 0),
                 RecipeIngredientEntity(0, 0, RecipeIngredientEntity.TYPE_INGREDIENT, manteigaId, null, 150.0, "g", 0),
                 RecipeIngredientEntity(0, 0, RecipeIngredientEntity.TYPE_INGREDIENT, ovosId, null, 4.0, "un", 0),
                 RecipeIngredientEntity(0, 0, RecipeIngredientEntity.TYPE_INGREDIENT, acucarId, null, 220.0, "g", 0),

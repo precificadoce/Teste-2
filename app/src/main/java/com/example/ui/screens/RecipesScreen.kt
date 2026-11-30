@@ -40,33 +40,57 @@ import com.example.domain.PricingCalculator
 import com.example.ui.components.CategoryFilterRow
 import com.example.ui.components.CostStackedBar
 import com.example.ui.components.EmptyStatePanel
+import com.example.ui.components.ManageCategoriesDialog
 import com.example.ui.components.MoneyText
 import com.example.viewmodel.PricedRecipe
 import java.io.File
 
-val PRODUCT_CATEGORIES = listOf("Todos", "Brigadeiros", "Bolos", "Brownies", "Tortas", "Sobremesas")
-
 @Composable
 fun RecipesScreen(
     recipes: List<PricedRecipe>,
+    categories: List<String>,
     hasIngredients: Boolean,
     onCreateProduct: () -> Unit,
     onOpenDetail: (Long) -> Unit,
     onLoadStarterCatalog: () -> Unit,
+    onAddCategory: (String) -> Unit,
+    onRenameCategory: (String, String) -> Unit,
+    onDeleteCategory: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Todos") }
+    var showCategoryManager by remember { mutableStateOf(false) }
 
-    val filtered = remember(recipes, searchQuery, selectedCategory) {
+    val filterCategories = remember(categories) { listOf("Todos") + categories }
+    val activeCategory = if (selectedCategory in filterCategories) selectedCategory else "Todos"
+
+    val filtered = remember(recipes, searchQuery, activeCategory) {
         recipes.filter { item ->
-            val matchesCategory = selectedCategory == "Todos" ||
-                item.recipe.category.equals(selectedCategory, ignoreCase = true)
+            val matchesCategory = activeCategory == "Todos" ||
+                item.recipe.category.equals(activeCategory, ignoreCase = true)
             val matchesQuery = searchQuery.isBlank() ||
                 item.recipe.name.contains(searchQuery, ignoreCase = true) ||
                 item.recipe.category.contains(searchQuery, ignoreCase = true)
             matchesCategory && matchesQuery
         }
+    }
+
+    if (showCategoryManager) {
+        ManageCategoriesDialog(
+            title = "Categorias de Produtos",
+            categories = categories,
+            onAddCategory = onAddCategory,
+            onRenameCategory = { oldName, newName ->
+                if (selectedCategory == oldName) selectedCategory = newName
+                onRenameCategory(oldName, newName)
+            },
+            onDeleteCategory = { name ->
+                if (selectedCategory == name) selectedCategory = "Todos"
+                onDeleteCategory(name)
+            },
+            onDismiss = { showCategoryManager = false }
+        )
     }
 
     LazyColumn(
@@ -99,9 +123,10 @@ fun RecipesScreen(
 
         item {
             CategoryFilterRow(
-                categories = PRODUCT_CATEGORIES,
-                selectedCategory = selectedCategory,
-                onSelectCategory = { selectedCategory = it }
+                categories = filterCategories,
+                selectedCategory = activeCategory,
+                onSelectCategory = { selectedCategory = it },
+                onManageCategories = { showCategoryManager = true }
             )
         }
 

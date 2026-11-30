@@ -145,11 +145,13 @@ fun CategoryFilterRow(
     categories: List<String>,
     selectedCategory: String,
     onSelectCategory: (String) -> Unit,
+    onManageCategories: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     LazyRow(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         items(categories) { category ->
             val selected = category == selectedCategory
@@ -169,6 +171,172 @@ fun CategoryFilterRow(
                 modifier = Modifier.testTag("filter_chip_$category")
             )
         }
+        if (onManageCategories != null) {
+            item {
+                FilterChip(
+                    selected = false,
+                    onClick = onManageCategories,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Editar categorias",
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("Editar", style = MaterialTheme.typography.labelLarge) },
+                    modifier = Modifier.testTag("manage_categories_chip")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ManageCategoriesDialog(
+    title: String,
+    categories: List<String>,
+    onAddCategory: (String) -> Unit,
+    onRenameCategory: (String, String) -> Unit,
+    onDeleteCategory: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var newCategoryText by remember { mutableStateOf("") }
+    var editingTarget by remember { mutableStateOf<String?>(null) }
+    var renameText by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = newCategoryText,
+                        onValueChange = { newCategoryText = it },
+                        label = { Text("Nova categoria") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("new_category_input")
+                    )
+                    Button(
+                        onClick = {
+                            val clean = newCategoryText.trim()
+                            if (clean.isNotEmpty()) {
+                                onAddCategory(clean)
+                                newCategoryText = ""
+                            }
+                        },
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("add_category_btn")
+                    ) {
+                        Text("Add")
+                    }
+                }
+
+                androidx.compose.foundation.lazy.LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(categories, key = { it }) { cat ->
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = cat,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Row {
+                                    IconButton(
+                                        onClick = {
+                                            editingTarget = cat
+                                            renameText = cat
+                                        },
+                                        modifier = Modifier.testTag("rename_category_$cat")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = "Renomear $cat"
+                                        )
+                                    }
+                                    IconButton(
+                                        enabled = categories.size > 1,
+                                        onClick = { onDeleteCategory(cat) },
+                                        modifier = Modifier.testTag("delete_category_$cat")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "Excluir $cat"
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Fechar")
+            }
+        }
+    )
+
+    editingTarget?.let { oldName ->
+        AlertDialog(
+            onDismissRequest = { editingTarget = null },
+            title = { Text("Editar categoria") },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    label = { Text("Nome da categoria") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("rename_category_input")
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val clean = renameText.trim()
+                        if (clean.isNotEmpty() && clean != oldName) {
+                            onRenameCategory(oldName, clean)
+                        }
+                        editingTarget = null
+                    },
+                    modifier = Modifier.testTag("rename_category_confirm")
+                ) {
+                    Text("Salvar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingTarget = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 

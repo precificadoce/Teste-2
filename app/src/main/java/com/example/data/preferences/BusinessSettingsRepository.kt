@@ -9,8 +9,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "precificadoce_settings")
+
+val DEFAULT_PRODUCT_CATEGORIES = listOf("Brigadeiros", "Bolos", "Brownies", "Tortas", "Sobremesas")
+val DEFAULT_INGREDIENT_CATEGORIES = listOf("Laticínios", "Chocolates", "Secos & Ovos", "Frutas", "Embalagens", "Outros")
 
 enum class ThemeMode(val label: String) {
     SYSTEM("Automático"),
@@ -30,7 +34,9 @@ data class BusinessSettings(
     val defaultOverheadPercent: Double = 15.0,
     val defaultProfitMarkupPercent: Double = 100.0,
     val defaultCardFeePercent: Double = 4.99,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val productCategories: List<String> = DEFAULT_PRODUCT_CATEGORIES,
+    val ingredientCategories: List<String> = DEFAULT_INGREDIENT_CATEGORIES
 )
 
 class BusinessSettingsRepository(private val context: Context) {
@@ -42,6 +48,8 @@ class BusinessSettingsRepository(private val context: Context) {
         val DEFAULT_PROFIT_MARKUP_PCT = doublePreferencesKey("default_profit_markup_pct")
         val DEFAULT_CARD_FEE_PCT = doublePreferencesKey("default_card_fee_pct")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val PRODUCT_CATEGORIES = stringPreferencesKey("product_categories")
+        val INGREDIENT_CATEGORIES = stringPreferencesKey("ingredient_categories")
     }
 
     val settingsFlow: Flow<BusinessSettings> = context.dataStore.data.map { prefs ->
@@ -52,7 +60,9 @@ class BusinessSettingsRepository(private val context: Context) {
             defaultOverheadPercent = prefs[Keys.DEFAULT_OVERHEAD_PCT] ?: 15.0,
             defaultProfitMarkupPercent = prefs[Keys.DEFAULT_PROFIT_MARKUP_PCT] ?: 100.0,
             defaultCardFeePercent = prefs[Keys.DEFAULT_CARD_FEE_PCT] ?: 4.99,
-            themeMode = ThemeMode.fromName(prefs[Keys.THEME_MODE])
+            themeMode = ThemeMode.fromName(prefs[Keys.THEME_MODE]),
+            productCategories = decodeCategories(prefs[Keys.PRODUCT_CATEGORIES], DEFAULT_PRODUCT_CATEGORIES),
+            ingredientCategories = decodeCategories(prefs[Keys.INGREDIENT_CATEGORIES], DEFAULT_INGREDIENT_CATEGORIES)
         )
     }
 
@@ -65,6 +75,40 @@ class BusinessSettingsRepository(private val context: Context) {
             prefs[Keys.DEFAULT_PROFIT_MARKUP_PCT] = settings.defaultProfitMarkupPercent.coerceIn(0.0, 500.0)
             prefs[Keys.DEFAULT_CARD_FEE_PCT] = settings.defaultCardFeePercent.coerceIn(0.0, 50.0)
             prefs[Keys.THEME_MODE] = settings.themeMode.name
+            prefs[Keys.PRODUCT_CATEGORIES] = encodeCategories(settings.productCategories.ifEmpty { DEFAULT_PRODUCT_CATEGORIES })
+            prefs[Keys.INGREDIENT_CATEGORIES] = encodeCategories(settings.ingredientCategories.ifEmpty { DEFAULT_INGREDIENT_CATEGORIES })
         }
+    }
+
+    suspend fun updateProductCategories(categories: List<String>) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.PRODUCT_CATEGORIES] = encodeCategories(categories.ifEmpty { DEFAULT_PRODUCT_CATEGORIES })
+        }
+    }
+
+    suspend fun updateIngredientCategories(categories: List<String>) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.INGREDIENT_CATEGORIES] = encodeCategories(categories.ifEmpty { DEFAULT_INGREDIENT_CATEGORIES })
+        }
+    }
+
+    private fun encodeCategories(list: List<String>): String {
+        val arr = JSONArray()
+        list.map { it.trim() }.filter { it.isNotEmpty() }.distinct().forEach { arr.put(it) }
+        return arr.toString()
+    }
+
+    private fun decodeCategories(raw: String?, fallback: List<String>): List<String> {
+        if (raw.isNullOrBlank()) return fallback
+        return runCatching {
+            val arr = JSONArray(raw)
+            val result = buildList {
+                for (i in 0 until arr.length()) {
+                    val value = arr.optString(i).trim()
+                    if (value.isNotEmpty() && !contains(value)) add(value)
+                }
+            }
+            result.ifEmpty { fallback }
+        }.getOrDefault(fallback)
     }
 }

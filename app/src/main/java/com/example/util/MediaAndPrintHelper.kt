@@ -102,7 +102,6 @@ object MediaAndPrintHelper {
 
         val itemRows = priced.lines.joinToString("") { line ->
             val tipo = if (line.isProduct) "Produto" else "Insumo"
-            val gasText = if (line.gasMinutes > 0) "${line.gasMinutes} min" else "—"
             val qtdText = if (line.isProduct) {
                 "${PricingCalculator.formatQuantity(line.quantityUsed)} un"
             } else {
@@ -113,16 +112,19 @@ object MediaAndPrintHelper {
               <td>${escapeHtml(line.name)}</td>
               <td class="mut">$tipo</td>
               <td class="r">$qtdText</td>
-              <td class="r">$gasText</td>
               <td class="r">${escapeHtml(PricingCalculator.formatBrl(line.lineCost))}</td>
             </tr>
             """.trimIndent()
         }.ifBlank {
-            """<tr><td colspan="5" class="mut">Nenhum item cadastrado nesta ficha.</td></tr>"""
+            """<tr><td colspan="4" class="mut">Nenhum item cadastrado nesta ficha.</td></tr>"""
         }
 
-        val photoHtml = if (photoBase64 != null) {
-            """<img class="photo" src="data:image/jpeg;base64,$photoBase64" alt="Foto do produto" />"""
+        val photoColHtml = if (photoBase64 != null) {
+            """
+            <div class="hd-photo-col">
+              <img class="photo" src="data:image/jpeg;base64,$photoBase64" alt="Foto do produto" />
+            </div>
+            """.trimIndent()
         } else ""
 
         val notesHtml = if (recipe.notes.isNotBlank()) {
@@ -141,12 +143,14 @@ object MediaAndPrintHelper {
               <meta charset="utf-8" />
               <style>
                 body { font-family: sans-serif; color: #231917; margin: 18px; font-size: 13px; }
-                .hd { background: #fbeee3; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+                .hd { background: #fbeee3; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; display: flex; gap: 14px; align-items: center; }
+                .hd-info { flex: 1; min-width: 0; }
+                .hd-photo-col { width: 42%; max-width: 220px; flex-shrink: 0; }
                 .biz { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #8c6a58; font-weight: 700; }
                 .cat { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #b83b5e; font-weight: 700; margin-top: 4px; }
-                h1 { font-size: 22px; margin: 4px 0; color: #231917; }
-                .meta { font-size: 12px; color: #5a4743; }
-                .photo { width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; margin-bottom: 12px; }
+                h1 { font-size: 20px; margin: 4px 0 6px; color: #231917; }
+                .meta { font-size: 12px; color: #5a4743; line-height: 1.45; }
+                .photo { width: 100%; height: 130px; object-fit: cover; border-radius: 10px; display: block; }
                 .sec { margin-top: 14px; }
                 .st { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #8c6a58; font-weight: 700; margin-bottom: 6px; }
                 table { width: 100%; border-collapse: collapse; }
@@ -163,12 +167,17 @@ object MediaAndPrintHelper {
             </head>
             <body>
               <div class="hd">
-                <div class="biz">${escapeHtml(businessName)} · Ficha Técnica</div>
-                <div class="cat">${escapeHtml(recipe.category)}</div>
-                <h1>${escapeHtml(recipe.name)}</h1>
-                <div class="meta">Rendimento: ${PricingCalculator.formatQuantity(b.yieldQuantity)} ${escapeHtml(b.yieldUnit)} · Mão de obra: ${recipe.prepTimeMinutes} min · Gás: ${b.totalGasMinutes} min</div>
+                <div class="hd-info">
+                  <div class="biz">${escapeHtml(businessName)} · Ficha Técnica</div>
+                  <div class="cat">${escapeHtml(recipe.category)}</div>
+                  <h1>${escapeHtml(recipe.name)}</h1>
+                  <div class="meta">
+                    <strong>Rendimento:</strong> ${PricingCalculator.formatQuantity(b.yieldQuantity)} ${escapeHtml(b.yieldUnit)}<br/>
+                    <strong>Mão de obra:</strong> ${recipe.prepTimeMinutes} min · <strong>Gás:</strong> ${b.totalGasMinutes} min
+                  </div>
+                </div>
+                $photoColHtml
               </div>
-              $photoHtml
               <div class="sec">
                 <div class="st">Ingredientes e Produtos Utilizados</div>
                 <table>
@@ -177,7 +186,6 @@ object MediaAndPrintHelper {
                       <th>Item</th>
                       <th>Tipo</th>
                       <th class="r">Qtd.</th>
-                      <th class="r">Gás</th>
                       <th class="r">Custo Lote</th>
                     </tr>
                   </thead>

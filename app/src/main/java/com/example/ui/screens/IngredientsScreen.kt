@@ -48,18 +48,21 @@ import com.example.domain.MeasurementUnit
 import com.example.domain.PricingCalculator
 import com.example.ui.components.CategoryFilterRow
 import com.example.ui.components.EmptyStatePanel
+import com.example.ui.components.ManageCategoriesDialog
 import com.example.ui.components.MoneyText
 import kotlinx.coroutines.launch
-
-val INGREDIENT_CATEGORIES = listOf("Todos", "Laticínios", "Chocolates", "Secos & Ovos", "Frutas", "Embalagens", "Outros")
 
 @Composable
 fun IngredientsScreen(
     ingredients: List<IngredientEntity>,
+    categories: List<String>,
     onSaveIngredient: (Long, String, String, Double, String, Double) -> Unit,
     onDeleteIngredient: (Long) -> Unit,
     countUsages: suspend (Long) -> Int,
     onLoadStarterCatalog: () -> Unit,
+    onAddCategory: (String) -> Unit,
+    onRenameCategory: (String, String) -> Unit,
+    onDeleteCategory: (String) -> Unit,
     openCreateTrigger: Int,
     modifier: Modifier = Modifier
 ) {
@@ -67,12 +70,16 @@ fun IngredientsScreen(
     var selectedCategory by remember { mutableStateOf("Todos") }
     var editingIngredient by remember { mutableStateOf<IngredientEntity?>(null) }
     var showFormDialog by remember(openCreateTrigger) { mutableStateOf(openCreateTrigger > 0) }
+    var showCategoryManager by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Pair<IngredientEntity, Int>?>(null) }
     val scope = rememberCoroutineScope()
 
-    val filtered = remember(ingredients, searchQuery, selectedCategory) {
+    val filterCategories = remember(categories) { listOf("Todos") + categories }
+    val activeCategory = if (selectedCategory in filterCategories) selectedCategory else "Todos"
+
+    val filtered = remember(ingredients, searchQuery, activeCategory) {
         ingredients.filter { item ->
-            val matchesCat = selectedCategory == "Todos" || item.category.equals(selectedCategory, ignoreCase = true)
+            val matchesCat = activeCategory == "Todos" || item.category.equals(activeCategory, ignoreCase = true)
             val matchesQuery = searchQuery.isBlank() || item.name.contains(searchQuery, ignoreCase = true)
             matchesCat && matchesQuery
         }
@@ -108,9 +115,10 @@ fun IngredientsScreen(
 
         item {
             CategoryFilterRow(
-                categories = INGREDIENT_CATEGORIES,
-                selectedCategory = selectedCategory,
-                onSelectCategory = { selectedCategory = it }
+                categories = filterCategories,
+                selectedCategory = activeCategory,
+                onSelectCategory = { selectedCategory = it },
+                onManageCategories = { showCategoryManager = true }
             )
         }
 
@@ -208,6 +216,8 @@ fun IngredientsScreen(
     if (showFormDialog) {
         IngredientFormDialog(
             initial = editingIngredient,
+            categories = categories,
+            onManageCategories = { showCategoryManager = true },
             onDismiss = {
                 showFormDialog = false
                 editingIngredient = null
@@ -217,6 +227,23 @@ fun IngredientsScreen(
                 showFormDialog = false
                 editingIngredient = null
             }
+        )
+    }
+
+    if (showCategoryManager) {
+        ManageCategoriesDialog(
+            title = "Categorias de Insumos",
+            categories = categories,
+            onAddCategory = onAddCategory,
+            onRenameCategory = { oldName, newName ->
+                if (selectedCategory == oldName) selectedCategory = newName
+                onRenameCategory(oldName, newName)
+            },
+            onDeleteCategory = { name ->
+                if (selectedCategory == name) selectedCategory = "Todos"
+                onDeleteCategory(name)
+            },
+            onDismiss = { showCategoryManager = false }
         )
     }
 
@@ -255,10 +282,16 @@ fun IngredientsScreen(
 @Composable
 fun IngredientFormDialog(
     initial: IngredientEntity?,
+    categories: List<String>,
+    onManageCategories: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     onConfirm: (String, String, Double, String, Double) -> Unit
 ) {
-    val editableCats = remember { INGREDIENT_CATEGORIES.filter { it != "Todos" } }
+    val editableCats = remember(categories, initial?.category) {
+        val base = categories.ifEmpty { listOf("Outros") }
+        val existing = initial?.category
+        if (existing != null && existing.isNotBlank() && existing !in base) base + existing else base
+    }
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var category by remember { mutableStateOf(initial?.category ?: editableCats.first()) }
     var qtyText by remember {
@@ -295,7 +328,18 @@ fun IngredientFormDialog(
                         .testTag("ingredient_name_input")
                 )
 
-                Text("Categoria", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Categoria", style = MaterialTheme.typography.labelMedium)
+                    if (onManageCategories != null) {
+                        TextButton(onClick = onManageCategories) {
+                            Text("Editar categorias")
+                        }
+                    }
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(editableCats) { cat ->
                         FilterChip(

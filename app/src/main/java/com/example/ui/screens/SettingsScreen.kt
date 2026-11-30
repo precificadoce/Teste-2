@@ -39,15 +39,24 @@ import com.example.R
 import com.example.data.preferences.BusinessSettings
 import com.example.data.preferences.ThemeMode
 import com.example.domain.PricingCalculator
+import com.example.ui.components.ManageCategoriesDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: BusinessSettings,
     onSaveSettings: (BusinessSettings) -> Unit,
+    onAddProductCategory: (String) -> Unit,
+    onRenameProductCategory: (String, String) -> Unit,
+    onDeleteProductCategory: (String) -> Unit,
+    onAddIngredientCategory: (String) -> Unit,
+    onRenameIngredientCategory: (String, String) -> Unit,
+    onDeleteIngredientCategory: (String) -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
+    var showProductCategoriesDialog by remember { mutableStateOf(false) }
+    var showIngredientCategoriesDialog by remember { mutableStateOf(false) }
     var businessName by remember(settings) { mutableStateOf(settings.businessName) }
     var hourlyRateText by remember(settings) { mutableStateOf(settings.hourlyRate.toString()) }
     var gasRateText by remember(settings) { mutableStateOf(settings.gasCostPerMinute.toString()) }
@@ -216,6 +225,47 @@ fun SettingsScreen(
             }
 
             item {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Categorias Personalizadas", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "Adicione, renomeie ou remova categorias de produtos e insumos.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { showProductCategoriesDialog = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("settings_manage_product_cats_btn")
+                            ) {
+                                Text("Produtos (${settings.productCategories.size})")
+                            }
+                            OutlinedButton(
+                                onClick = { showIngredientCategoriesDialog = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("settings_manage_ingredient_cats_btn")
+                            ) {
+                                Text("Insumos (${settings.ingredientCategories.size})")
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
                 Text("Aparência do App", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,7 +283,7 @@ fun SettingsScreen(
                 Button(
                     onClick = {
                         onSaveSettings(
-                            BusinessSettings(
+                            settings.copy(
                                 businessName = businessName,
                                 hourlyRate = hourlyRateText.replace(',', '.').toDoubleOrNull() ?: settings.hourlyRate,
                                 gasCostPerMinute = gasRateText.replace(',', '.').toDoubleOrNull() ?: settings.gasCostPerMinute,
@@ -268,5 +318,27 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showProductCategoriesDialog) {
+        ManageCategoriesDialog(
+            title = "Categorias de Produtos",
+            categories = settings.productCategories,
+            onAddCategory = onAddProductCategory,
+            onRenameCategory = onRenameProductCategory,
+            onDeleteCategory = onDeleteProductCategory,
+            onDismiss = { showProductCategoriesDialog = false }
+        )
+    }
+
+    if (showIngredientCategoriesDialog) {
+        ManageCategoriesDialog(
+            title = "Categorias de Insumos",
+            categories = settings.ingredientCategories,
+            onAddCategory = onAddIngredientCategory,
+            onRenameCategory = onRenameIngredientCategory,
+            onDeleteCategory = onDeleteIngredientCategory,
+            onDismiss = { showIngredientCategoriesDialog = false }
+        )
     }
 }
