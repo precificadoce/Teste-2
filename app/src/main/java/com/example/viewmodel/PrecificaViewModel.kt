@@ -15,6 +15,7 @@ import com.example.data.local.RecipeWithIngredients
 import com.example.data.preferences.BusinessSettings
 import com.example.data.preferences.BusinessSettingsRepository
 import com.example.data.repository.PrecificaRepository
+import com.example.domain.GasCylinderType
 import com.example.domain.MeasurementUnit
 import com.example.domain.PricedIngredientLine
 import com.example.domain.PricingCalculator
@@ -117,7 +118,9 @@ class PrecificaViewModel(
                 yieldQuantity = rel.recipe.yieldQuantity,
                 yieldUnit = rel.recipe.yieldUnit,
                 gasMinutes = 0,
-                gasCostPerMinute = settings.gasCostPerMinute
+                gasCostPerMinute = 0.0,
+                ovenTempCelsius = rel.recipe.ovenTempCelsius,
+                gasGramsConsumed = 0.0
             )
             return PricedRecipe(rel.recipe, emptyList(), emptyBreakdown)
         }
@@ -177,6 +180,10 @@ class PrecificaViewModel(
         } else {
             lines.sumOf { it.gasMinutes }
         }
+        val gasEstimate = settings.estimateGas(
+            minutes = totalGasMinutes,
+            ovenTempCelsius = rel.recipe.ovenTempCelsius
+        )
         val breakdown = PricingCalculator.calculateBreakdown(
             ingredientsCost = ingredientsSum,
             packagingCost = rel.recipe.packagingCost,
@@ -188,7 +195,9 @@ class PrecificaViewModel(
             yieldQuantity = rel.recipe.yieldQuantity,
             yieldUnit = rel.recipe.yieldUnit,
             gasMinutes = totalGasMinutes,
-            gasCostPerMinute = settings.gasCostPerMinute
+            gasCostPerMinute = gasEstimate.costPerMinute,
+            ovenTempCelsius = gasEstimate.ovenTempCelsius,
+            gasGramsConsumed = gasEstimate.gramsConsumed
         )
 
         return PricedRecipe(
@@ -317,6 +326,44 @@ class PrecificaViewModel(
         viewModelScope.launch {
             settingsRepository.updateSettings(settings)
             _feedbackMessage.value = "Configurações salvas!"
+        }
+    }
+
+    fun updateGasAndProductUsage(
+        recipeId: Long,
+        gasMinutes: Int,
+        ovenTempCelsius: Int,
+        cylinderType: GasCylinderType,
+        cylinderPrice: Double,
+        gramsPer30MinAt180: Double
+    ) {
+        viewModelScope.launch {
+            settingsRepository.updateGasCylinderConfig(
+                cylinderType = cylinderType,
+                cylinderPrice = cylinderPrice,
+                gramsPer30MinAt180 = gramsPer30MinAt180
+            )
+            repository.updateProductGasUsage(
+                recipeId = recipeId,
+                gasMinutes = gasMinutes,
+                ovenTempCelsius = ovenTempCelsius
+            )
+            _feedbackMessage.value = "Cálculo do gás atualizado!"
+        }
+    }
+
+    fun updateGasCylinderConfig(
+        cylinderType: GasCylinderType,
+        cylinderPrice: Double,
+        gramsPer30MinAt180: Double
+    ) {
+        viewModelScope.launch {
+            settingsRepository.updateGasCylinderConfig(
+                cylinderType = cylinderType,
+                cylinderPrice = cylinderPrice,
+                gramsPer30MinAt180 = gramsPer30MinAt180
+            )
+            _feedbackMessage.value = "Valor do botijão atualizado!"
         }
     }
 

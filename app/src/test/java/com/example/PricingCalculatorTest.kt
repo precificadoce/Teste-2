@@ -41,4 +41,29 @@ class PricingCalculatorTest {
         assertEquals(185.263, breakdown.finalSellingTotal, 0.01)
         assertEquals(9.263, breakdown.suggestedUnitPrice, 0.01)
     }
+
+    @Test
+    fun `calculates LPG gas consumption by cylinder type and oven temperature`() {
+        val est180 = PricingCalculator.calculateGasConsumption(
+            cylinderPrice = 130.0,
+            cylinderType = com.example.domain.GasCylinderType.P13,
+            ovenTempCelsius = 180,
+            minutes = 30,
+            baseGramsPer30MinAt180 = 200.0
+        )
+        // P13 = 13000g -> R$0.01/g; 200g in 30 min = R$2.00
+        assertEquals(200.0, est180.gramsConsumed, 0.001)
+        assertEquals(2.0, est180.totalCost, 0.001)
+
+        val est225 = PricingCalculator.calculateGasConsumption(
+            cylinderPrice = 130.0,
+            cylinderType = com.example.domain.GasCylinderType.P13,
+            ovenTempCelsius = 225,
+            minutes = 30,
+            baseGramsPer30MinAt180 = 200.0
+        )
+        // 225/180 = 1.25 -> 250g -> R$2.50
+        assertEquals(250.0, est225.gramsConsumed, 0.001)
+        assertEquals(2.5, est225.totalCost, 0.001)
+    }
 }

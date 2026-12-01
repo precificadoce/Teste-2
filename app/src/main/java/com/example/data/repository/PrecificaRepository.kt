@@ -55,6 +55,14 @@ class PrecificaRepository(
         recipeDao.updatePhotoPath(recipeId = recipeId, photoPath = photoPath)
     }
 
+    suspend fun updateProductGasUsage(recipeId: Long, gasMinutes: Int, ovenTempCelsius: Int) {
+        recipeDao.updateGasUsage(
+            recipeId = recipeId,
+            gasMinutes = gasMinutes.coerceAtLeast(0),
+            ovenTempCelsius = ovenTempCelsius.coerceIn(100, 320)
+        )
+    }
+
     suspend fun deleteRecipe(recipeId: Long) {
         recipeDao.deleteRecipeById(recipeId)
     }

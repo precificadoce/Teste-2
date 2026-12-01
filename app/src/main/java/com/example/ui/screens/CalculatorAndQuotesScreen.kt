@@ -125,10 +125,15 @@ private fun QuickCalculatorContent(settings: BusinessSettings) {
     var packagingCostText by remember { mutableStateOf("8.00") }
     var minutesText by remember { mutableStateOf("45") }
     var gasMinutesText by remember { mutableStateOf("15") }
+    var ovenTempText by remember { mutableStateOf(settings.defaultOvenTempCelsius.toString()) }
     var yieldText by remember { mutableStateOf("25") }
     var overheadPct by remember { mutableDoubleStateOf(settings.defaultOverheadPercent) }
     var markupPct by remember { mutableDoubleStateOf(settings.defaultProfitMarkupPercent) }
     var feePct by remember { mutableDoubleStateOf(settings.defaultCardFeePercent) }
+
+    val parsedGasMinutes = gasMinutesText.toIntOrNull() ?: 0
+    val parsedTemp = ovenTempText.toIntOrNull()?.coerceIn(100, 320) ?: 180
+    val gasEstimate = settings.estimateGas(parsedGasMinutes, parsedTemp)
 
     val breakdown = PricingCalculator.calculateBreakdown(
         ingredientsCost = ingredientsCostText.replace(',', '.').toDoubleOrNull() ?: 0.0,
@@ -140,8 +145,10 @@ private fun QuickCalculatorContent(settings: BusinessSettings) {
         cardFeePercent = feePct,
         yieldQuantity = yieldText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0,
         yieldUnit = "un",
-        gasMinutes = gasMinutesText.toIntOrNull() ?: 0,
-        gasCostPerMinute = settings.gasCostPerMinute
+        gasMinutes = parsedGasMinutes,
+        gasCostPerMinute = gasEstimate.costPerMinute,
+        ovenTempCelsius = gasEstimate.ovenTempCelsius,
+        gasGramsConsumed = gasEstimate.gramsConsumed
     )
 
     LazyColumn(
@@ -240,7 +247,15 @@ private fun QuickCalculatorContent(settings: BusinessSettings) {
                             label = { Text("Gás (min)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(0.8f)
+                        )
+                        OutlinedTextField(
+                            value = ovenTempText,
+                            onValueChange = { ovenTempText = it.filter { ch -> ch.isDigit() }.take(3) },
+                            label = { Text("°C") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(0.7f)
                         )
                     }
                     OutlinedTextField(

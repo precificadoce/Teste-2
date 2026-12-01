@@ -173,7 +173,7 @@ object MediaAndPrintHelper {
                   <h1>${escapeHtml(recipe.name)}</h1>
                   <div class="meta">
                     <strong>Rendimento:</strong> ${PricingCalculator.formatQuantity(b.yieldQuantity)} ${escapeHtml(b.yieldUnit)}<br/>
-                    <strong>Mão de obra:</strong> ${recipe.prepTimeMinutes} min · <strong>Gás:</strong> ${b.totalGasMinutes} min
+                    <strong>Mão de obra:</strong> ${recipe.prepTimeMinutes} min · <strong>Gás:</strong> ${b.totalGasMinutes} min (${b.ovenTempCelsius}°C, ~${PricingCalculator.formatQuantity(b.gasGramsConsumed)}g)
                   </div>
                 </div>
                 $photoColHtml
@@ -197,7 +197,7 @@ object MediaAndPrintHelper {
                 <table>
                   <tbody>
                     <tr><td>Ingredientes / Produtos</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.ingredientsCost))}</td></tr>
-                    <tr><td>Gás (${b.totalGasMinutes} min)</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.gasCost))}</td></tr>
+                    <tr><td>Gás (${b.totalGasMinutes} min · ${b.ovenTempCelsius}°C · ~${PricingCalculator.formatQuantity(b.gasGramsConsumed)}g)</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.gasCost))}</td></tr>
                     <tr><td>Custos indiretos (${PricingCalculator.formatPercent(recipe.overheadPercent)})</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.overheadCost))}</td></tr>
                     <tr><td>Mão de obra (${recipe.prepTimeMinutes} min)</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.laborCost))}</td></tr>
                     <tr><td>Embalagem do lote</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.packagingCost))}</td></tr>

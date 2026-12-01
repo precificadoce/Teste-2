@@ -68,6 +68,14 @@ interface RecipeDao {
     @Query("UPDATE recipes SET photoPath = :photoPath, updatedAt = :updatedAt WHERE id = :recipeId")
     suspend fun updatePhotoPath(recipeId: Long, photoPath: String?, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE recipes SET gasMinutes = :gasMinutes, ovenTempCelsius = :ovenTempCelsius, updatedAt = :updatedAt WHERE id = :recipeId")
+    suspend fun updateGasUsage(
+        recipeId: Long,
+        gasMinutes: Int,
+        ovenTempCelsius: Int,
+        updatedAt: Long = System.currentTimeMillis()
+    )
+
     @Query("DELETE FROM recipes WHERE id = :recipeId")
     suspend fun deleteRecipeById(recipeId: Long)
 

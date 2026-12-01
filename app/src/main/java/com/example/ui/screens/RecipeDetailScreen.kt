@@ -48,8 +48,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.OrderQuoteItemEntity
+import com.example.data.preferences.BusinessSettings
+import com.example.domain.GasCylinderType
 import com.example.domain.PricingCalculator
 import com.example.ui.components.CostDonutChart
+import com.example.ui.components.GasCalculationFichaCard
 import com.example.ui.components.MoneyText
 import com.example.ui.components.ProductPhotoPickerSection
 import com.example.util.MediaAndPrintHelper
@@ -59,10 +62,11 @@ import com.example.viewmodel.PricedRecipe
 @Composable
 fun RecipeDetailScreen(
     pricedRecipe: PricedRecipe?,
-    businessName: String,
+    settings: BusinessSettings,
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
     onPhotoChanged: (String?) -> Unit,
+    onUpdateGasUsage: (Int, Int, GasCylinderType, Double, Double) -> Unit,
     onDelete: (Long) -> Unit,
     onCreateQuoteFromProduct: (String, OrderQuoteItemEntity) -> Unit,
     modifier: Modifier = Modifier
@@ -122,7 +126,7 @@ fun RecipeDetailScreen(
                             MediaAndPrintHelper.printProductSheet(
                                 context = context,
                                 priced = pricedRecipe,
-                                businessName = businessName
+                                businessName = settings.businessName
                             )
                         },
                         modifier = Modifier.testTag("detail_print_button")
@@ -221,7 +225,7 @@ fun RecipeDetailScreen(
                         MediaAndPrintHelper.printProductSheet(
                             context = context,
                             priced = pricedRecipe,
-                            businessName = businessName
+                            businessName = settings.businessName
                         )
                     },
                     modifier = Modifier
@@ -233,6 +237,17 @@ fun RecipeDetailScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Imprimir Ficha / Salvar PDF")
                 }
+            }
+
+            // Gas cylinder & temperature calculation directly on Ficha Técnica
+            item {
+                GasCalculationFichaCard(
+                    recipeId = recipe.id,
+                    initialGasMinutes = b.totalGasMinutes,
+                    initialOvenTempCelsius = recipe.ovenTempCelsius,
+                    settings = settings,
+                    onApplyGasUpdate = onUpdateGasUsage
+                )
             }
 
             // Donut Breakdown
@@ -254,7 +269,10 @@ fun RecipeDetailScreen(
                         CostDonutChart(breakdown = b)
                         HorizontalDivider()
                         BreakdownLine("Ingredientes / Produtos", b.ingredientsCost)
-                        BreakdownLine("Gás (${b.totalGasMinutes} min)", b.gasCost)
+                        BreakdownLine(
+                            label = "Gás (${b.totalGasMinutes} min · ${b.ovenTempCelsius}°C · ~${PricingCalculator.formatQuantity(b.gasGramsConsumed)}g)",
+                            amount = b.gasCost
+                        )
                         BreakdownLine("Custos Indiretos (${PricingCalculator.formatPercent(recipe.overheadPercent)})", b.overheadCost)
                         BreakdownLine("Mão de Obra (${recipe.prepTimeMinutes} min)", b.laborCost)
                         BreakdownLine("Embalagem do Lote", b.packagingCost)

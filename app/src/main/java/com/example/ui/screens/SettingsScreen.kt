@@ -35,11 +35,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import com.example.R
 import com.example.data.preferences.BusinessSettings
 import com.example.data.preferences.ThemeMode
+import com.example.domain.GasCylinderType
 import com.example.domain.PricingCalculator
+import com.example.ui.components.GAS_CONSUMPTION_PRESETS_180
 import com.example.ui.components.ManageCategoriesDialog
+import com.example.ui.components.OVEN_TEMP_PRESETS
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,7 +64,10 @@ fun SettingsScreen(
     var showIngredientCategoriesDialog by remember { mutableStateOf(false) }
     var businessName by remember(settings) { mutableStateOf(settings.businessName) }
     var hourlyRateText by remember(settings) { mutableStateOf(settings.hourlyRate.toString()) }
-    var gasRateText by remember(settings) { mutableStateOf(settings.gasCostPerMinute.toString()) }
+    var gasCylinderType by remember(settings) { mutableStateOf(settings.gasCylinderType) }
+    var gasCylinderPriceText by remember(settings) { mutableStateOf(settings.gasCylinderPrice.toString()) }
+    var gasGrams180Text by remember(settings) { mutableStateOf(settings.gasGramsPer30MinAt180.toInt().toString()) }
+    var defaultOvenTempText by remember(settings) { mutableStateOf(settings.defaultOvenTempCelsius.toString()) }
     var overheadText by remember(settings) { mutableStateOf(settings.defaultOverheadPercent.toString()) }
     var markupText by remember(settings) { mutableStateOf(settings.defaultProfitMarkupPercent.toString()) }
     var feeText by remember(settings) { mutableStateOf(settings.defaultCardFeePercent.toString()) }
@@ -174,26 +182,14 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text("Padrões de Precificação", style = MaterialTheme.typography.titleMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = hourlyRateText,
-                                onValueChange = { hourlyRateText = it },
-                                label = { Text("Mão de obra (R$/h)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = gasRateText,
-                                onValueChange = { gasRateText = it },
-                                label = { Text("Gás por minuto (R$)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("settings_gas_rate")
-                            )
-                        }
+                        OutlinedTextField(
+                            value = hourlyRateText,
+                            onValueChange = { hourlyRateText = it },
+                            label = { Text("Mão de obra (R$/h)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = overheadText,
@@ -220,6 +216,96 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                    }
+                }
+            }
+
+            item {
+                val previewPrice = gasCylinderPriceText.replace(',', '.').toDoubleOrNull() ?: settings.gasCylinderPrice
+                val previewGrams = gasGrams180Text.replace(',', '.').toDoubleOrNull() ?: settings.gasGramsPer30MinAt180
+                val previewTemp = defaultOvenTempText.toIntOrNull()?.coerceIn(100, 320) ?: 180
+                val preview30 = PricingCalculator.calculateGasConsumption(
+                    cylinderPrice = previewPrice,
+                    cylinderType = gasCylinderType,
+                    ovenTempCelsius = previewTemp,
+                    minutes = 30,
+                    baseGramsPer30MinAt180 = previewGrams
+                )
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Gás de Cozinha & Forno", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "Tipo de botijão no mercado",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(GasCylinderType.entries) { type ->
+                                FilterChip(
+                                    selected = gasCylinderType == type,
+                                    onClick = { gasCylinderType = type },
+                                    label = { Text(type.label) }
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = gasCylinderPriceText,
+                                onValueChange = { gasCylinderPriceText = it },
+                                label = { Text("Valor do botijão (R$)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_gas_cylinder_price")
+                            )
+                            OutlinedTextField(
+                                value = defaultOvenTempText,
+                                onValueChange = { defaultOvenTempText = it.filter { c -> c.isDigit() }.take(3) },
+                                label = { Text("Temp. padrão (°C)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.weight(0.9f)
+                            )
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(OVEN_TEMP_PRESETS) { preset ->
+                                FilterChip(
+                                    selected = previewTemp == preset,
+                                    onClick = { defaultOvenTempText = preset.toString() },
+                                    label = { Text("${preset}°C") }
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = gasGrams180Text,
+                            onValueChange = { gasGrams180Text = it.filter { c -> c.isDigit() } },
+                            label = { Text("Consumo a 180°C (g por 30 min)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            GAS_CONSUMPTION_PRESETS_180.forEach { grams ->
+                                FilterChip(
+                                    selected = kotlin.math.abs(previewGrams - grams) < 1.0,
+                                    onClick = { gasGrams180Text = grams.toInt().toString() },
+                                    label = { Text("${grams.toInt()}g (ref. 180°C)") }
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Estimativa a ${previewTemp}°C: ${PricingCalculator.formatQuantity(preview30.gramsPer30Min)}g / 30 min = ${PricingCalculator.formatBrl(preview30.totalCost)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }
@@ -286,7 +372,10 @@ fun SettingsScreen(
                             settings.copy(
                                 businessName = businessName,
                                 hourlyRate = hourlyRateText.replace(',', '.').toDoubleOrNull() ?: settings.hourlyRate,
-                                gasCostPerMinute = gasRateText.replace(',', '.').toDoubleOrNull() ?: settings.gasCostPerMinute,
+                                gasCylinderType = gasCylinderType,
+                                gasCylinderPrice = gasCylinderPriceText.replace(',', '.').toDoubleOrNull() ?: settings.gasCylinderPrice,
+                                gasGramsPer30MinAt180 = gasGrams180Text.replace(',', '.').toDoubleOrNull() ?: settings.gasGramsPer30MinAt180,
+                                defaultOvenTempCelsius = defaultOvenTempText.toIntOrNull()?.coerceIn(100, 320) ?: settings.defaultOvenTempCelsius,
                                 defaultOverheadPercent = overheadText.replace(',', '.').toDoubleOrNull() ?: settings.defaultOverheadPercent,
                                 defaultProfitMarkupPercent = markupText.replace(',', '.').toDoubleOrNull() ?: settings.defaultProfitMarkupPercent,
                                 defaultCardFeePercent = feeText.replace(',', '.').toDoubleOrNull() ?: settings.defaultCardFeePercent,

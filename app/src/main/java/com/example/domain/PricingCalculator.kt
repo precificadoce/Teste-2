@@ -4,6 +4,36 @@ import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.max
 
+enum class GasCylinderType(
+    val code: String,
+    val label: String,
+    val weightKg: Double
+) {
+    P5("P5", "P5 (5 kg)", 5.0),
+    P8("P8", "P8 (8 kg)", 8.0),
+    P13("P13", "P13 (13 kg)", 13.0),
+    P20("P20", "P20 (20 kg)", 20.0),
+    P45("P45", "P45 (45 kg)", 45.0);
+
+    val weightGrams: Double get() = weightKg * 1000.0
+
+    companion object {
+        fun fromCode(code: String?): GasCylinderType =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: P13
+    }
+}
+
+data class GasConsumptionEstimate(
+    val cylinderType: GasCylinderType,
+    val cylinderPrice: Double,
+    val ovenTempCelsius: Int,
+    val minutes: Int,
+    val gramsPer30Min: Double,
+    val gramsConsumed: Double,
+    val totalCost: Double,
+    val costPerMinute: Double
+)
+
 data class PricedIngredientLine(
     val ingredientId: Long?,
     val subRecipeId: Long? = null,
@@ -22,6 +52,8 @@ data class RecipePricingBreakdown(
     val ingredientsCost: Double,
     val gasCost: Double = 0.0,
     val totalGasMinutes: Int = 0,
+    val gasGramsConsumed: Double = 0.0,
+    val ovenTempCelsius: Int = 180,
     val overheadCost: Double,
     val laborCost: Double,
     val packagingCost: Double,
@@ -58,6 +90,41 @@ object PricingCalculator {
         } else {
             String.format(ptBrLocale, "%.2f", safe)
         }
+    }
+
+    fun calculateGasConsumption(
+        cylinderPrice: Double,
+        cylinderType: GasCylinderType,
+        ovenTempCelsius: Int,
+        minutes: Int,
+        baseGramsPer30MinAt180: Double = 200.0
+    ): GasConsumptionEstimate {
+        val safePrice = max(0.0, cylinderPrice)
+        val safeTemp = ovenTempCelsius.coerceIn(100, 320)
+        val safeMinutes = max(0, minutes)
+        val safeBase = baseGramsPer30MinAt180.coerceIn(50.0, 600.0)
+
+        val gramsPer30Min = safeBase * (safeTemp / 180.0)
+        val gramsPerMinute = gramsPer30Min / 30.0
+        val gramsConsumed = gramsPerMinute * safeMinutes
+        val costPerGram = if (cylinderType.weightGrams > 0.0) {
+            safePrice / cylinderType.weightGrams
+        } else {
+            0.0
+        }
+        val costPerMinute = gramsPerMinute * costPerGram
+        val totalCost = gramsConsumed * costPerGram
+
+        return GasConsumptionEstimate(
+            cylinderType = cylinderType,
+            cylinderPrice = safePrice,
+            ovenTempCelsius = safeTemp,
+            minutes = safeMinutes,
+            gramsPer30Min = gramsPer30Min,
+            gramsConsumed = gramsConsumed,
+            totalCost = totalCost,
+            costPerMinute = costPerMinute
+        )
     }
 
     fun calculateIngredientLineCost(
@@ -115,7 +182,9 @@ object PricingCalculator {
         yieldQuantity: Double,
         yieldUnit: String,
         gasMinutes: Int = 0,
-        gasCostPerMinute: Double = 0.0
+        gasCostPerMinute: Double = 0.0,
+        ovenTempCelsius: Int = 180,
+        gasGramsConsumed: Double = 0.0
     ): RecipePricingBreakdown {
         val safeYield = max(1.0, yieldQuantity)
         val safeIngredients = max(0.0, ingredientsCost)
@@ -154,6 +223,8 @@ object PricingCalculator {
             ingredientsCost = safeIngredients,
             gasCost = gasCost,
             totalGasMinutes = safeGasMinutes,
+            gasGramsConsumed = max(0.0, gasGramsConsumed),
+            ovenTempCelsius = ovenTempCelsius,
             overheadCost = overheadCost,
             laborCost = laborCost,
             packagingCost = safePackaging,

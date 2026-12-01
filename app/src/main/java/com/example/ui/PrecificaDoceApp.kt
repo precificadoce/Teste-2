@@ -325,12 +325,24 @@ fun PrecificaDoceApp(
                             val priced = uiState.recipes.firstOrNull { it.recipe.id == productId }
                             RecipeDetailScreen(
                                 pricedRecipe = priced,
-                                businessName = uiState.settings.businessName,
+                                settings = uiState.settings,
                                 onBack = { navController.popBackStack() },
                                 onEdit = { id -> navController.navigate(NavRoutes.productEditor(id)) },
                                 onPhotoChanged = { newPath ->
                                     priced?.let {
                                         viewModel.updateProductPhoto(it.recipe.id, it.recipe.photoPath, newPath)
+                                    }
+                                },
+                                onUpdateGasUsage = { gasMins, tempC, cylType, cylPrice, baseGrams ->
+                                    priced?.let {
+                                        viewModel.updateGasAndProductUsage(
+                                            recipeId = it.recipe.id,
+                                            gasMinutes = gasMins,
+                                            ovenTempCelsius = tempC,
+                                            cylinderType = cylType,
+                                            cylinderPrice = cylPrice,
+                                            gramsPer30MinAt180 = baseGrams
+                                        )
                                     }
                                 },
                                 onDelete = { id ->
@@ -374,6 +386,9 @@ fun PrecificaDoceApp(
                                 },
                                 onQuickAddIngredient = { name, cat, qty, unit, price ->
                                     viewModel.saveIngredient(0L, name, cat, qty, unit, price)
+                                },
+                                onUpdateGasCylinder = { type, price, grams ->
+                                    viewModel.updateGasCylinderConfig(type, price, grams)
                                 },
                                 onAddProductCategory = { viewModel.addProductCategory(it) },
                                 onRenameProductCategory = { oldName, newName -> viewModel.renameProductCategory(oldName, newName) },
