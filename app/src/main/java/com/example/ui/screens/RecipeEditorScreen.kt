@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +66,7 @@ import com.example.ui.components.GasCalculationEditorCard
 import com.example.ui.components.ManageCategoriesDialog
 import com.example.ui.components.MoneyText
 import com.example.ui.components.ProductPhotoPickerSection
+import com.example.util.MediaAndPrintHelper
 import com.example.viewmodel.PricedRecipe
 import kotlin.math.roundToInt
 
@@ -87,6 +89,7 @@ private sealed class DraftItem {
 @Composable
 fun RecipeEditorScreen(
     existingRecipe: PricedRecipe?,
+    duplicateSource: PricedRecipe? = null,
     allIngredients: List<IngredientEntity>,
     allProducts: List<PricedRecipe>,
     settings: BusinessSettings,
@@ -101,26 +104,36 @@ fun RecipeEditorScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val editableCategories = remember(settings.productCategories, existingRecipe?.recipe?.category) {
+    val context = LocalContext.current
+    val sourceTemplate = existingRecipe ?: duplicateSource
+    val templateKey = "${existingRecipe?.recipe?.id ?: 0L}_${duplicateSource?.recipe?.id ?: 0L}"
+
+    val editableCategories = remember(settings.productCategories, sourceTemplate?.recipe?.category) {
         val base = settings.productCategories.ifEmpty { listOf("Brigadeiros") }
-        val existingCat = existingRecipe?.recipe?.category
+        val existingCat = sourceTemplate?.recipe?.category
         if (existingCat != null && existingCat.isNotBlank() && existingCat !in base) base + existingCat else base
     }
 
-    var name by remember(existingRecipe?.recipe?.id) {
-        mutableStateOf(existingRecipe?.recipe?.name ?: "")
+    var name by remember(templateKey) {
+        mutableStateOf(
+            when {
+                existingRecipe != null -> existingRecipe.recipe.name
+                duplicateSource != null -> "${duplicateSource.recipe.name} (Cópia)"
+                else -> ""
+            }
+        )
     }
-    var category by remember(existingRecipe?.recipe?.id) {
-        mutableStateOf(existingRecipe?.recipe?.category ?: editableCategories.first())
+    var category by remember(templateKey) {
+        mutableStateOf(sourceTemplate?.recipe?.category ?: editableCategories.first())
     }
-    var yieldQuantityText by remember(existingRecipe?.recipe?.id) {
-        mutableStateOf(existingRecipe?.recipe?.yieldQuantity?.let { PricingCalculator.formatQuantity(it) } ?: "30")
+    var yieldQuantityText by remember(templateKey) {
+        mutableStateOf(sourceTemplate?.recipe?.yieldQuantity?.let { PricingCalculator.formatQuantity(it) } ?: "30")
     }
-    var yieldUnit by remember(existingRecipe?.recipe?.id) {
-        mutableStateOf(existingRecipe?.recipe?.yieldUnit ?: "unidades")
+    var yieldUnit by remember(templateKey) {
+        mutableStateOf(sourceTemplate?.recipe?.yieldUnit ?: "unidades")
     }
-    var prepMinutesText by remember(existingRecipe?.recipe?.id) {
-        mutableStateOf((existingRecipe?.recipe?.prepTimeMinutes ?: 45).toString())
+    var prepMinutesText by remember(templateKey) {
+        mutableStateOf((sourceTemplate?.recipe?.prepTimeMinutes ?: 45).toString())
     }
     var selectedCylinder by remember(settings.gasCylinderType) {
         mutableStateOf(settings.gasCylinderType)
@@ -137,34 +150,37 @@ fun RecipeEditorScreen(
     var baseGramsAt180 by remember(settings.gasGramsPer30MinAt180) {
         mutableDoubleStateOf(settings.gasGramsPer30MinAt180)
     }
-    var gasMinutesText by remember(existingRecipe?.recipe?.id) {
-        mutableStateOf((existingRecipe?.recipe?.gasMinutes ?: 0).toString())
+    var gasMinutesText by remember(templateKey) {
+        mutableStateOf((sourceTemplate?.recipe?.gasMinutes ?: 0).toString())
     }
-    var ovenTempText by remember(existingRecipe?.recipe?.id, settings.defaultOvenTempCelsius) {
-        mutableStateOf((existingRecipe?.recipe?.ovenTempCelsius ?: settings.defaultOvenTempCelsius).toString())
+    var ovenTempText by remember(templateKey, settings.defaultOvenTempCelsius) {
+        mutableStateOf((sourceTemplate?.recipe?.ovenTempCelsius ?: settings.defaultOvenTempCelsius).toString())
     }
-    var packagingCostText by remember(existingRecipe?.recipe?.id) {
-        mutableStateOf(existingRecipe?.recipe?.packagingCost?.toString() ?: "0")
+    var packagingCostText by remember(templateKey) {
+        mutableStateOf(sourceTemplate?.recipe?.packagingCost?.toString() ?: "0")
     }
-    var overheadPercent by remember(existingRecipe?.recipe?.id) {
-        mutableDoubleStateOf(existingRecipe?.recipe?.overheadPercent ?: settings.defaultOverheadPercent)
+    var wastePercent by remember(templateKey) {
+        mutableDoubleStateOf(sourceTemplate?.recipe?.wastePercent ?: 0.0)
     }
-    var profitMarkupPercent by remember(existingRecipe?.recipe?.id) {
-        mutableDoubleStateOf(existingRecipe?.recipe?.profitMarkupPercent ?: settings.defaultProfitMarkupPercent)
+    var overheadPercent by remember(templateKey) {
+        mutableDoubleStateOf(sourceTemplate?.recipe?.overheadPercent ?: settings.defaultOverheadPercent)
     }
-    var cardFeePercent by remember(existingRecipe?.recipe?.id) {
-        mutableDoubleStateOf(existingRecipe?.recipe?.cardFeePercent ?: settings.defaultCardFeePercent)
+    var profitMarkupPercent by remember(templateKey) {
+        mutableDoubleStateOf(sourceTemplate?.recipe?.profitMarkupPercent ?: settings.defaultProfitMarkupPercent)
     }
-    var notes by remember(existingRecipe?.recipe?.id) {
-        mutableStateOf(existingRecipe?.recipe?.notes ?: "")
+    var cardFeePercent by remember(templateKey) {
+        mutableDoubleStateOf(sourceTemplate?.recipe?.cardFeePercent ?: settings.defaultCardFeePercent)
     }
-    var photoPath by remember(existingRecipe?.recipe?.id) {
-        mutableStateOf(existingRecipe?.recipe?.photoPath)
+    var notes by remember(templateKey) {
+        mutableStateOf(sourceTemplate?.recipe?.notes ?: "")
+    }
+    var photoPath by remember(templateKey) {
+        mutableStateOf(sourceTemplate?.recipe?.photoPath)
     }
 
-    val draftLines = remember(existingRecipe?.recipe?.id) {
+    val draftLines = remember(templateKey) {
         mutableStateListOf<DraftItem>().apply {
-            existingRecipe?.lines?.forEach { line ->
+            sourceTemplate?.lines?.forEach { line ->
                 if (line.isProduct) {
                     val prod = allProducts.firstOrNull { it.recipe.id == line.subRecipeId }
                     if (prod != null) {
@@ -231,14 +247,23 @@ fun RecipeEditorScreen(
         gasMinutes = parsedGasMinutes,
         gasCostPerMinute = gasEstimate.costPerMinute,
         ovenTempCelsius = gasEstimate.ovenTempCelsius,
-        gasGramsConsumed = gasEstimate.gramsConsumed
+        gasGramsConsumed = gasEstimate.gramsConsumed,
+        wastePercent = wastePercent
     )
 
     Scaffold(
         modifier = modifier.testTag("product_editor_screen"),
         topBar = {
             TopAppBar(
-                title = { Text(if (existingRecipe == null) "Novo Produto" else "Editar Produto") },
+                title = {
+                    Text(
+                        when {
+                            existingRecipe != null -> "Editar Produto"
+                            duplicateSource != null -> "Duplicar Produto"
+                            else -> "Novo Produto"
+                        }
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("editor_back_btn")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
@@ -252,6 +277,16 @@ fun RecipeEditorScreen(
                                 return@TextButton
                             }
                             val currentId = existingRecipe?.recipe?.id ?: 0L
+                            val finalPhotoPath = if (
+                                existingRecipe == null &&
+                                duplicateSource != null &&
+                                photoPath != null &&
+                                photoPath == duplicateSource.recipe.photoPath
+                            ) {
+                                MediaAndPrintHelper.duplicatePhotoFile(context, photoPath)
+                            } else {
+                                photoPath
+                            }
                             onSave(
                                 RecipeEntity(
                                     id = currentId,
@@ -263,11 +298,12 @@ fun RecipeEditorScreen(
                                     gasMinutes = parsedGasMinutes,
                                     ovenTempCelsius = parsedOvenTemp,
                                     packagingCost = parsedPackaging,
+                                    wastePercent = wastePercent,
                                     overheadPercent = overheadPercent,
                                     profitMarkupPercent = profitMarkupPercent,
                                     cardFeePercent = cardFeePercent,
                                     notes = notes.trim(),
-                                    photoPath = photoPath
+                                    photoPath = finalPhotoPath
                                 ),
                                 draftLines.map { line ->
                                     when (line) {
@@ -311,6 +347,7 @@ fun RecipeEditorScreen(
                 tonalElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val singularUnit = PricingCalculator.singularizeYieldUnit(liveBreakdown.yieldUnit)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -318,21 +355,21 @@ fun RecipeEditorScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Custo: ${PricingCalculator.formatBrl(liveBreakdown.unitCost)} / ${liveBreakdown.yieldUnit}",
+                            text = "Custo: ${PricingCalculator.formatBrl(liveBreakdown.unitCost)} / $singularUnit",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = "Lucro: ${PricingCalculator.formatBrl(liveBreakdown.desiredProfit)} (${PricingCalculator.formatPercent(liveBreakdown.realMarginOnSalePercent)})",
+                            text = "Lucro: ${PricingCalculator.formatBrl(liveBreakdown.profitPerUnit)} / $singularUnit (${PricingCalculator.formatPercent(liveBreakdown.realMarginOnSalePercent)})",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.tertiary
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = "Sugerido / ${liveBreakdown.yieldUnit}",
+                            text = "Sugerido / $singularUnit",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -340,6 +377,11 @@ fun RecipeEditorScreen(
                             amount = liveBreakdown.suggestedUnitPrice,
                             fontSize = 20.sp,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = "Lote: ${PricingCalculator.formatBrl(liveBreakdown.finalSellingTotal)} • Lucro: ${PricingCalculator.formatBrl(liveBreakdown.desiredProfit)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
                     }
                 }
@@ -618,6 +660,14 @@ fun RecipeEditorScreen(
                             )
                         }
 
+                        EditablePercentSlider(
+                            label = "Perda / desperdício (sobras na tigela, queima)",
+                            value = wastePercent,
+                            sliderRange = 0f..30f,
+                            maxTypedValue = 100.0,
+                            onValueChange = { wastePercent = (it * 10).roundToInt() / 10.0 },
+                            sliderTestTag = "waste_slider"
+                        )
                         EditablePercentSlider(
                             label = "Custos indiretos (luz, água, extras)",
                             value = overheadPercent,

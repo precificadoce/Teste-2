@@ -50,6 +50,8 @@ data class PricedIngredientLine(
 
 data class RecipePricingBreakdown(
     val ingredientsCost: Double,
+    val wasteCost: Double = 0.0,
+    val wastePercent: Double = 0.0,
     val gasCost: Double = 0.0,
     val totalGasMinutes: Int = 0,
     val gasGramsConsumed: Double = 0.0,
@@ -90,6 +92,45 @@ object PricingCalculator {
         } else {
             String.format(ptBrLocale, "%.2f", safe)
         }
+    }
+
+    fun singularizeYieldUnit(unit: String): String {
+        val trimmed = unit.trim()
+        if (trimmed.isEmpty()) return "un"
+        val lower = trimmed.lowercase(ptBrLocale)
+        return when {
+            lower == "un" || lower == "unid" || lower == "unid." -> trimmed
+            lower == "unidades" -> "unidade"
+            lower == "pedaços" || lower == "pedacos" -> "pedaço"
+            lower == "fatias" -> "fatia"
+            lower == "porções" || lower == "porcoes" -> "porção"
+            lower == "caixas" -> "caixa"
+            lower == "potes" -> "pote"
+            lower == "copos" -> "copo"
+            lower == "doces" -> "doce"
+            lower == "brigadeiros" -> "brigadeiro"
+            lower == "bolos" -> "bolo"
+            lower == "tortas" -> "torta"
+            lower == "brownies" -> "brownie"
+            lower == "trufas" -> "trufa"
+            lower == "cupcakes" -> "cupcake"
+            lower == "bandejas" -> "bandeja"
+            lower == "kits" -> "kit"
+            lower == "gramas" -> "grama"
+            lower == "quilos" -> "quilo"
+            lower == "litros" -> "litro"
+            lower.endsWith("ões") -> trimmed.dropLast(3) + "ão"
+            lower.endsWith("ães") || lower.endsWith("aes") -> trimmed.dropLast(3) + "ão"
+            lower.endsWith("is") && lower.length > 3 -> trimmed.dropLast(2) + "l"
+            lower.endsWith("s") && lower.length > 2 && !lower.endsWith("ss") && lower != "gás" -> trimmed.dropLast(1)
+            else -> trimmed
+        }
+    }
+
+    fun formatYieldDisplay(quantity: Double, unit: String): String {
+        val safeUnit = unit.trim().ifBlank { "un" }
+        val displayUnit = if (quantity == 1.0) singularizeYieldUnit(safeUnit) else safeUnit
+        return "${formatQuantity(quantity)} $displayUnit"
     }
 
     fun calculateGasConsumption(
@@ -184,11 +225,13 @@ object PricingCalculator {
         gasMinutes: Int = 0,
         gasCostPerMinute: Double = 0.0,
         ovenTempCelsius: Int = 180,
-        gasGramsConsumed: Double = 0.0
+        gasGramsConsumed: Double = 0.0,
+        wastePercent: Double = 0.0
     ): RecipePricingBreakdown {
         val safeYield = max(1.0, yieldQuantity)
         val safeIngredients = max(0.0, ingredientsCost)
         val safePackaging = max(0.0, packagingCost)
+        val safeWastePct = wastePercent.coerceIn(0.0, 100.0)
         val safeOverheadPct = overheadPercent.coerceIn(0.0, 200.0)
         val safeMarkupPct = profitMarkupPercent.coerceIn(0.0, 500.0)
         val safeFeePct = cardFeePercent.coerceIn(0.0, 50.0)
@@ -197,10 +240,11 @@ object PricingCalculator {
         val safeGasMinutes = max(0, gasMinutes)
         val safeGasRate = max(0.0, gasCostPerMinute)
 
+        val wasteCost = safeIngredients * (safeWastePct / 100.0)
         val gasCost = safeGasMinutes * safeGasRate
         val overheadCost = safeIngredients * (safeOverheadPct / 100.0)
         val laborCost = (safeMinutes / 60.0) * safeHourly
-        val totalBatchCost = safeIngredients + gasCost + overheadCost + laborCost + safePackaging
+        val totalBatchCost = safeIngredients + wasteCost + gasCost + overheadCost + laborCost + safePackaging
         val unitCost = totalBatchCost / safeYield
 
         val desiredProfit = totalBatchCost * (safeMarkupPct / 100.0)
@@ -221,6 +265,8 @@ object PricingCalculator {
 
         return RecipePricingBreakdown(
             ingredientsCost = safeIngredients,
+            wasteCost = wasteCost,
+            wastePercent = safeWastePct,
             gasCost = gasCost,
             totalGasMinutes = safeGasMinutes,
             gasGramsConsumed = max(0.0, gasGramsConsumed),

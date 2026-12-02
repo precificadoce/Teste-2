@@ -120,7 +120,8 @@ class PrecificaViewModel(
                 gasMinutes = 0,
                 gasCostPerMinute = 0.0,
                 ovenTempCelsius = rel.recipe.ovenTempCelsius,
-                gasGramsConsumed = 0.0
+                gasGramsConsumed = 0.0,
+                wastePercent = rel.recipe.wastePercent
             )
             return PricedRecipe(rel.recipe, emptyList(), emptyBreakdown)
         }
@@ -197,7 +198,8 @@ class PrecificaViewModel(
             gasMinutes = totalGasMinutes,
             gasCostPerMinute = gasEstimate.costPerMinute,
             ovenTempCelsius = gasEstimate.ovenTempCelsius,
-            gasGramsConsumed = gasEstimate.gramsConsumed
+            gasGramsConsumed = gasEstimate.gramsConsumed,
+            wastePercent = rel.recipe.wastePercent
         )
 
         return PricedRecipe(

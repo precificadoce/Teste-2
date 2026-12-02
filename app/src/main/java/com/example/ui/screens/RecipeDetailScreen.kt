@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Print
@@ -63,6 +64,7 @@ fun RecipeDetailScreen(
     settings: BusinessSettings,
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
+    onDuplicate: (Long) -> Unit,
     onPhotoChanged: (String?) -> Unit,
     onDelete: (Long) -> Unit,
     onCreateQuoteFromProduct: (String, OrderQuoteItemEntity) -> Unit,
@@ -131,6 +133,12 @@ fun RecipeDetailScreen(
                         Icon(Icons.Default.Print, contentDescription = "Imprimir ficha técnica")
                     }
                     IconButton(
+                        onClick = { onDuplicate(recipe.id) },
+                        modifier = Modifier.testTag("detail_duplicate_button")
+                    ) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = "Duplicar produto")
+                    }
+                    IconButton(
                         onClick = { onEdit(recipe.id) },
                         modifier = Modifier.testTag("detail_edit_button")
                     ) {
@@ -181,6 +189,7 @@ fun RecipeDetailScreen(
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
+                        val singularUnit = PricingCalculator.singularizeYieldUnit(b.yieldUnit)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -188,7 +197,7 @@ fun RecipeDetailScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "Preço Sugerido / ${b.yieldUnit}",
+                                    text = "Preço Sugerido por $singularUnit",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                                 )
@@ -200,7 +209,7 @@ fun RecipeDetailScreen(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = "Lucro / ${b.yieldUnit}",
+                                    text = "Lucro por $singularUnit",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                 )
@@ -249,12 +258,18 @@ fun RecipeDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text(
-                            text = "Composição do Preço (Lote: ${PricingCalculator.formatQuantity(b.yieldQuantity)} ${b.yieldUnit})",
+                            text = "Composição do Preço (Lote: ${PricingCalculator.formatYieldDisplay(b.yieldQuantity, b.yieldUnit)})",
                             style = MaterialTheme.typography.titleMedium
                         )
                         CostDonutChart(breakdown = b)
                         HorizontalDivider()
                         BreakdownLine("Ingredientes / Produtos", b.ingredientsCost)
+                        if (b.wasteCost > 0.0) {
+                            BreakdownLine(
+                                label = "Perda / Desperdício (${PricingCalculator.formatPercent(b.wastePercent)})",
+                                amount = b.wasteCost
+                            )
+                        }
                         BreakdownLine(
                             label = "Gás (${b.totalGasMinutes} min · ${b.ovenTempCelsius}°C · ~${PricingCalculator.formatQuantity(b.gasGramsConsumed)}g)",
                             amount = b.gasCost

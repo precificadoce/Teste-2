@@ -56,6 +56,56 @@ import com.example.viewmodel.PricedRecipe
 import kotlin.math.roundToInt
 
 @Composable
+fun QuickCalculatorScreen(
+    settings: BusinessSettings,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("calculator_screen")
+    ) {
+        QuickCalculatorContent(settings = settings)
+    }
+}
+
+@Composable
+fun QuotesScreen(
+    recipes: List<PricedRecipe>,
+    quotes: List<PricedQuote>,
+    openCreateTrigger: Int,
+    onSaveQuote: (String, String, Double, Double, String, List<OrderQuoteItemEntity>) -> Unit,
+    onDeleteQuote: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showNewQuoteDialog by remember(openCreateTrigger) { mutableStateOf(openCreateTrigger > 0) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("quotes_screen")
+    ) {
+        QuotesListContent(
+            quotes = quotes,
+            hasProducts = recipes.isNotEmpty(),
+            onCreateNewQuote = { showNewQuoteDialog = true },
+            onDeleteQuote = onDeleteQuote
+        )
+    }
+
+    if (showNewQuoteDialog) {
+        CreateQuoteDialog(
+            recipes = recipes,
+            onDismiss = { showNewQuoteDialog = false },
+            onSave = { customer, date, delivery, discount, notes, items ->
+                onSaveQuote(customer, date, delivery, discount, notes, items)
+                showNewQuoteDialog = false
+            }
+        )
+    }
+}
+
+@Composable
 fun CalculatorAndQuotesScreen(
     recipes: List<PricedRecipe>,
     quotes: List<PricedQuote>,
@@ -184,16 +234,16 @@ private fun QuickCalculatorContent(settings: BusinessSettings) {
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Lucro líquido lote", style = MaterialTheme.typography.labelSmall)
+                            Text("Lucro por unidade", style = MaterialTheme.typography.labelSmall)
                             MoneyText(
-                                amount = breakdown.desiredProfit,
+                                amount = breakdown.profitPerUnit,
                                 fontSize = 20.sp,
                                 color = MaterialTheme.colorScheme.tertiary
                             )
                         }
                     }
                     Text(
-                        text = "Custo unitário: ${PricingCalculator.formatBrl(breakdown.unitCost)}  •  Margem real: ${PricingCalculator.formatPercent(breakdown.realMarginOnSalePercent)}",
+                        text = "Custo un.: ${PricingCalculator.formatBrl(breakdown.unitCost)}  •  Venda lote: ${PricingCalculator.formatBrl(breakdown.finalSellingTotal)} (Lucro: ${PricingCalculator.formatBrl(breakdown.desiredProfit)})",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                     )
@@ -318,7 +368,7 @@ private fun QuotesListContent(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -499,7 +549,7 @@ private fun CreateQuoteDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(priced.recipe.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                             Text(
-                                "${PricingCalculator.formatBrl(priced.breakdown.suggestedUnitPrice)} / ${priced.breakdown.yieldUnit}",
+                                "${PricingCalculator.formatBrl(priced.breakdown.suggestedUnitPrice)} / ${PricingCalculator.singularizeYieldUnit(priced.breakdown.yieldUnit)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

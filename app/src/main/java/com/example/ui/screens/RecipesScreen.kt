@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.domain.PricingCalculator
 import com.example.ui.components.CategoryFilterRow
+import com.example.ui.components.CostBarLegend
 import com.example.ui.components.CostStackedBar
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.ManageCategoriesDialog
@@ -52,6 +54,7 @@ fun RecipesScreen(
     hasIngredients: Boolean,
     onCreateProduct: () -> Unit,
     onOpenDetail: (Long) -> Unit,
+    onDuplicateProduct: (Long) -> Unit,
     onLoadStarterCatalog: () -> Unit,
     onAddCategory: (String) -> Unit,
     onRenameCategory: (String, String) -> Unit,
@@ -97,7 +100,7 @@ fun RecipesScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("products_screen"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -130,6 +133,12 @@ fun RecipesScreen(
             )
         }
 
+        if (filtered.isNotEmpty()) {
+            item {
+                CostBarLegend()
+            }
+        }
+
         if (filtered.isEmpty()) {
             item {
                 EmptyStatePanel(
@@ -151,7 +160,8 @@ fun RecipesScreen(
             items(filtered, key = { it.recipe.id }) { priced ->
                 ProductListCard(
                     priced = priced,
-                    onClick = { onOpenDetail(priced.recipe.id) }
+                    onClick = { onOpenDetail(priced.recipe.id) },
+                    onDuplicate = { onDuplicateProduct(priced.recipe.id) }
                 )
             }
         }
@@ -161,9 +171,12 @@ fun RecipesScreen(
 @Composable
 private fun ProductListCard(
     priced: PricedRecipe,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onDuplicate: () -> Unit
 ) {
     val photoPath = priced.recipe.photoPath
+    val singularUnit = PricingCalculator.singularizeYieldUnit(priced.breakdown.yieldUnit)
+    val yieldDisplay = PricingCalculator.formatYieldDisplay(priced.breakdown.yieldQuantity, priced.breakdown.yieldUnit)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -195,18 +208,36 @@ private fun ProductListCard(
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = MaterialTheme.shapes.small
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = priced.recipe.category,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Text(
+                                text = priced.recipe.category,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onDuplicate,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .testTag("duplicate_product_btn_${priced.recipe.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription = "Duplicar ${priced.recipe.name}",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = priced.recipe.name,
                         style = MaterialTheme.typography.titleLarge,
@@ -215,7 +246,7 @@ private fun ProductListCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Rendimento: ${PricingCalculator.formatQuantity(priced.breakdown.yieldQuantity)} ${priced.breakdown.yieldUnit}  •  Mão de obra: ${priced.recipe.prepTimeMinutes} min",
+                        text = "Rendimento: $yieldDisplay  •  Mão de obra: ${priced.recipe.prepTimeMinutes} min",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -233,7 +264,7 @@ private fun ProductListCard(
                         fontSize = 20.sp
                     )
                     Text(
-                        text = "por ${priced.breakdown.yieldUnit}",
+                        text = "por $singularUnit",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -244,11 +275,12 @@ private fun ProductListCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
                 Column {
                     Text(
-                        text = "Custo unitário",
+                        text = "Custo / $singularUnit",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -259,6 +291,18 @@ private fun ProductListCard(
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
+                        text = "Lucro / $singularUnit (${PricingCalculator.formatPercent(priced.breakdown.realMarginOnSalePercent)})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                    MoneyText(
+                        amount = priced.breakdown.profitPerUnit,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        fontSize = 14.sp
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
                         text = "Venda lote",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -267,17 +311,10 @@ private fun ProductListCard(
                         amount = priced.breakdown.finalSellingTotal,
                         fontSize = 14.sp
                     )
-                }
-                Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "Lucro (${PricingCalculator.formatPercent(priced.breakdown.realMarginOnSalePercent)})",
+                        text = "Lucro lote: ${PricingCalculator.formatBrl(priced.breakdown.desiredProfit)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.tertiary
-                    )
-                    MoneyText(
-                        amount = priced.breakdown.desiredProfit,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        fontSize = 14.sp
                     )
                 }
             }

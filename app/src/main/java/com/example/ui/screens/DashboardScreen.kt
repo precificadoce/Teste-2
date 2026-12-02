@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.domain.PricingCalculator
+import com.example.ui.components.CostBarLegend
 import com.example.ui.components.CostStackedBar
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.MoneyText
@@ -87,6 +88,7 @@ fun DashboardScreen(
     onNewProduct: () -> Unit,
     onNewIngredient: () -> Unit,
     onOpenCalculator: () -> Unit,
+    onOpenQuotes: () -> Unit,
     onOpenProducts: () -> Unit,
     onOpenProductDetail: (Long) -> Unit,
     onOpenSettings: () -> Unit,
@@ -170,7 +172,7 @@ fun DashboardScreen(
                     modifier = Modifier
                         .weight(1f)
                         .testTag("kpi_quotes")
-                        .clickable { onOpenCalculator() }
+                        .clickable { onOpenQuotes() }
                 )
             }
         }
@@ -212,6 +214,12 @@ fun DashboardScreen(
                 onActionClick = onOpenProducts,
                 actionTestTag = "see_all_products_btn"
             )
+        }
+
+        if (uiState.recipes.isNotEmpty()) {
+            item {
+                CostBarLegend()
+            }
         }
 
         if (uiState.recipes.isEmpty()) {
@@ -615,7 +623,7 @@ private fun DashboardProductSummaryCard(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "Venda / ${priced.breakdown.yieldUnit}",
+                        text = "Venda / ${PricingCalculator.singularizeYieldUnit(priced.breakdown.yieldUnit)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

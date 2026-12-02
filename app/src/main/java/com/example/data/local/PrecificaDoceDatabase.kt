@@ -16,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         OrderQuoteEntity::class,
         OrderQuoteItemEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class PrecificaDoceDatabase : RoomDatabase() {
@@ -40,6 +40,12 @@ abstract class PrecificaDoceDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE recipes ADD COLUMN wastePercent REAL NOT NULL DEFAULT 0.0")
+            }
+        }
+
         fun getInstance(context: Context): PrecificaDoceDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -47,7 +53,7 @@ abstract class PrecificaDoceDatabase : RoomDatabase() {
                     PrecificaDoceDatabase::class.java,
                     "precificadoce.db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration(true)
                     .build()
                     .also { INSTANCE = it }

@@ -83,6 +83,18 @@ object MediaAndPrintHelper {
         }
     }
 
+    fun duplicatePhotoFile(context: Context, sourcePath: String?): String? {
+        if (sourcePath.isNullOrBlank()) return null
+        return runCatching {
+            val src = File(sourcePath)
+            if (!src.exists()) return null
+            val photosDir = File(context.filesDir, "product_photos").apply { mkdirs() }
+            val outFile = File(photosDir, "prod_${UUID.randomUUID()}.jpg")
+            src.copyTo(outFile, overwrite = true)
+            outFile.absolutePath
+        }.getOrNull()
+    }
+
     fun printProductSheet(
         context: Context,
         priced: PricedRecipe,
@@ -136,6 +148,12 @@ object MediaAndPrintHelper {
             """.trimIndent()
         } else ""
 
+        val singularUnit = PricingCalculator.singularizeYieldUnit(b.yieldUnit)
+        val yieldDisplay = PricingCalculator.formatYieldDisplay(b.yieldQuantity, b.yieldUnit)
+        val wasteRowHtml = if (b.wasteCost > 0.0) {
+            """<tr><td>Perda / Desperdício (${PricingCalculator.formatPercent(b.wastePercent)})</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.wasteCost))}</td></tr>"""
+        } else ""
+
         val html = """
             <!DOCTYPE html>
             <html lang="pt-BR">
@@ -172,7 +190,7 @@ object MediaAndPrintHelper {
                   <div class="cat">${escapeHtml(recipe.category)}</div>
                   <h1>${escapeHtml(recipe.name)}</h1>
                   <div class="meta">
-                    <strong>Rendimento:</strong> ${PricingCalculator.formatQuantity(b.yieldQuantity)} ${escapeHtml(b.yieldUnit)}<br/>
+                    <strong>Rendimento:</strong> ${escapeHtml(yieldDisplay)}<br/>
                     <strong>Mão de obra:</strong> ${recipe.prepTimeMinutes} min · <strong>Gás:</strong> ${b.totalGasMinutes} min (${b.ovenTempCelsius}°C, ~${PricingCalculator.formatQuantity(b.gasGramsConsumed)}g)
                   </div>
                 </div>
@@ -197,24 +215,26 @@ object MediaAndPrintHelper {
                 <table>
                   <tbody>
                     <tr><td>Ingredientes / Produtos</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.ingredientsCost))}</td></tr>
+                    $wasteRowHtml
                     <tr><td>Gás (${b.totalGasMinutes} min · ${b.ovenTempCelsius}°C · ~${PricingCalculator.formatQuantity(b.gasGramsConsumed)}g)</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.gasCost))}</td></tr>
                     <tr><td>Custos indiretos (${PricingCalculator.formatPercent(recipe.overheadPercent)})</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.overheadCost))}</td></tr>
                     <tr><td>Mão de obra (${recipe.prepTimeMinutes} min)</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.laborCost))}</td></tr>
                     <tr><td>Embalagem do lote</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.packagingCost))}</td></tr>
                     <tr class="tot"><td>Custo Total do Lote</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.totalBatchCost))}</td></tr>
-                    <tr><td>Custo por ${escapeHtml(b.yieldUnit)}</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.unitCost))}</td></tr>
+                    <tr><td>Custo por ${escapeHtml(singularUnit)}</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.unitCost))}</td></tr>
                     <tr><td>Taxa Maquininha/App (${PricingCalculator.formatPercent(recipe.cardFeePercent)})</td><td class="r">${escapeHtml(PricingCalculator.formatBrl(b.cardFeeCost))}</td></tr>
                   </tbody>
                 </table>
               </div>
               <div class="price-box">
                 <div>
-                  <div class="st">Preço Sugerido / ${escapeHtml(b.yieldUnit)}</div>
+                  <div class="st">Preço Sugerido por ${escapeHtml(singularUnit)}</div>
                   <div class="pv">${escapeHtml(PricingCalculator.formatBrl(b.suggestedUnitPrice))}</div>
                 </div>
                 <div>
-                  <div class="st" style="text-align:right">Lucro Líquido (${PricingCalculator.formatPercent(b.realMarginOnSalePercent)})</div>
-                  <div class="profit">${escapeHtml(PricingCalculator.formatBrl(b.desiredProfit))} (lote)</div>
+                  <div class="st" style="text-align:right">Lucro por ${escapeHtml(singularUnit)} (${PricingCalculator.formatPercent(b.realMarginOnSalePercent)})</div>
+                  <div class="profit">${escapeHtml(PricingCalculator.formatBrl(b.profitPerUnit))}</div>
+                  <div style="font-size:11px;color:#5a4743;text-align:right">Lote: ${escapeHtml(PricingCalculator.formatBrl(b.finalSellingTotal))} (Lucro: ${escapeHtml(PricingCalculator.formatBrl(b.desiredProfit))})</div>
                 </div>
               </div>
               $notesHtml

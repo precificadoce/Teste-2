@@ -14,11 +14,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -54,9 +57,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.ui.screens.CalculatorAndQuotesScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.IngredientsScreen
+import com.example.ui.screens.QuickCalculatorScreen
+import com.example.ui.screens.QuotesScreen
 import com.example.ui.screens.RecipeDetailScreen
 import com.example.ui.screens.RecipeEditorScreen
 import com.example.ui.screens.RecipesScreen
@@ -66,14 +70,16 @@ import com.example.viewmodel.PrecificaViewModel
 object NavRoutes {
     const val HOME = "home"
     const val PRODUCTS = "products"
+    const val QUOTES = "quotes"
     const val INGREDIENTS = "ingredients"
     const val CALCULATOR = "calculator"
     const val SETTINGS = "settings"
     const val PRODUCT_DETAIL = "product_detail/{productId}"
-    const val PRODUCT_EDITOR = "product_editor/{productId}"
+    const val PRODUCT_EDITOR = "product_editor/{productId}?duplicateFromId={duplicateFromId}"
 
     fun productDetail(productId: Long) = "product_detail/$productId"
-    fun productEditor(productId: Long = 0L) = "product_editor/$productId"
+    fun productEditor(productId: Long = 0L, duplicateFromId: Long = 0L) =
+        "product_editor/$productId?duplicateFromId=$duplicateFromId"
 }
 
 private data class TopLevelDestination(
@@ -86,8 +92,9 @@ private data class TopLevelDestination(
 private val TOP_DESTINATIONS = listOf(
     TopLevelDestination(NavRoutes.HOME, "Início", Icons.Filled.Home, Icons.Outlined.Home),
     TopLevelDestination(NavRoutes.PRODUCTS, "Produtos", Icons.Filled.RestaurantMenu, Icons.Outlined.RestaurantMenu),
+    TopLevelDestination(NavRoutes.QUOTES, "Orçamentos", Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong),
     TopLevelDestination(NavRoutes.INGREDIENTS, "Insumos", Icons.Filled.Inventory2, Icons.Outlined.Inventory2),
-    TopLevelDestination(NavRoutes.CALCULATOR, "Calculadora", Icons.Filled.Calculate, Icons.Outlined.Calculate)
+    TopLevelDestination(NavRoutes.CALCULATOR, "Calcular", Icons.Filled.Calculate, Icons.Outlined.Calculate)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,6 +108,7 @@ fun PrecificaDoceApp(
     val feedback by viewModel.feedbackMessage.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var openIngredientDialogTrigger by remember { mutableIntStateOf(0) }
+    var openQuoteDialogTrigger by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(feedback) {
         feedback?.let { msg ->
@@ -115,6 +123,7 @@ fun PrecificaDoceApp(
     val showTopLevelChrome = currentRoute in listOf(
         NavRoutes.HOME,
         NavRoutes.PRODUCTS,
+        NavRoutes.QUOTES,
         NavRoutes.INGREDIENTS,
         NavRoutes.CALCULATOR
     )
@@ -139,8 +148,9 @@ fun PrecificaDoceApp(
                 if (showTopLevelChrome && currentRoute != NavRoutes.HOME) {
                     val title = when (currentRoute) {
                         NavRoutes.PRODUCTS -> "Produtos & Precificação"
+                        NavRoutes.QUOTES -> "Orçamentos de Clientes"
                         NavRoutes.INGREDIENTS -> "Catálogo de Insumos"
-                        NavRoutes.CALCULATOR -> "Calculadora & Orçamentos"
+                        NavRoutes.CALCULATOR -> "Calculadora Rápida"
                         else -> "PrecificaDoce"
                     }
                     TopAppBar(
@@ -170,7 +180,14 @@ fun PrecificaDoceApp(
                                         contentDescription = dest.label
                                     )
                                 },
-                                label = { Text(dest.label) },
+                                label = {
+                                    Text(
+                                        text = dest.label,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
                                 modifier = Modifier.testTag("bottom_nav_${dest.route}")
                             )
                         }
@@ -187,6 +204,16 @@ fun PrecificaDoceApp(
                             modifier = Modifier.testTag("fab_new_product")
                         ) {
                             Icon(Icons.Default.Add, contentDescription = "Novo produto")
+                        }
+                    }
+                    NavRoutes.QUOTES -> {
+                        FloatingActionButton(
+                            onClick = { openQuoteDialogTrigger += 1 },
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.testTag("fab_new_quote")
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = "Novo orçamento")
                         }
                     }
                     NavRoutes.INGREDIENTS -> {
@@ -253,6 +280,7 @@ fun PrecificaDoceApp(
                                     openIngredientDialogTrigger += 1
                                 },
                                 onOpenCalculator = { navigateTopLevel(NavRoutes.CALCULATOR) },
+                                onOpenQuotes = { navigateTopLevel(NavRoutes.QUOTES) },
                                 onOpenProducts = { navigateTopLevel(NavRoutes.PRODUCTS) },
                                 onOpenProductDetail = { id -> navController.navigate(NavRoutes.productDetail(id)) },
                                 onOpenSettings = { navController.navigate(NavRoutes.SETTINGS) },
@@ -268,10 +296,25 @@ fun PrecificaDoceApp(
                                 hasIngredients = uiState.ingredients.isNotEmpty(),
                                 onCreateProduct = { navController.navigate(NavRoutes.productEditor(0L)) },
                                 onOpenDetail = { id -> navController.navigate(NavRoutes.productDetail(id)) },
+                                onDuplicateProduct = { id ->
+                                    navController.navigate(NavRoutes.productEditor(productId = 0L, duplicateFromId = id))
+                                },
                                 onLoadStarterCatalog = { viewModel.loadStarterCatalog() },
                                 onAddCategory = { viewModel.addProductCategory(it) },
                                 onRenameCategory = { oldName, newName -> viewModel.renameProductCategory(oldName, newName) },
                                 onDeleteCategory = { viewModel.deleteProductCategory(it) }
+                            )
+                        }
+
+                        composable(NavRoutes.QUOTES) {
+                            QuotesScreen(
+                                recipes = uiState.recipes,
+                                quotes = uiState.quotes,
+                                openCreateTrigger = openQuoteDialogTrigger,
+                                onSaveQuote = { customer, date, delivery, discount, notes, items ->
+                                    viewModel.saveQuote(customer, date, delivery, discount, notes, items)
+                                },
+                                onDeleteQuote = { viewModel.deleteQuote(it) }
                             )
                         }
 
@@ -293,15 +336,7 @@ fun PrecificaDoceApp(
                         }
 
                         composable(NavRoutes.CALCULATOR) {
-                            CalculatorAndQuotesScreen(
-                                recipes = uiState.recipes,
-                                quotes = uiState.quotes,
-                                settings = uiState.settings,
-                                onSaveQuote = { customer, date, delivery, discount, notes, items ->
-                                    viewModel.saveQuote(customer, date, delivery, discount, notes, items)
-                                },
-                                onDeleteQuote = { viewModel.deleteQuote(it) }
-                            )
+                            QuickCalculatorScreen(settings = uiState.settings)
                         }
 
                         composable(NavRoutes.SETTINGS) {
@@ -329,6 +364,9 @@ fun PrecificaDoceApp(
                                 settings = uiState.settings,
                                 onBack = { navController.popBackStack() },
                                 onEdit = { id -> navController.navigate(NavRoutes.productEditor(id)) },
+                                onDuplicate = { id ->
+                                    navController.navigate(NavRoutes.productEditor(productId = 0L, duplicateFromId = id))
+                                },
                                 onPhotoChanged = { newPath ->
                                     priced?.let {
                                         viewModel.updateProductPhoto(it.recipe.id, it.recipe.photoPath, newPath)
@@ -348,23 +386,36 @@ fun PrecificaDoceApp(
                                         notes = "",
                                         items = listOf(item)
                                     )
-                                    navigateTopLevel(NavRoutes.CALCULATOR)
+                                    navigateTopLevel(NavRoutes.QUOTES)
                                 }
                             )
                         }
 
                         composable(
                             route = NavRoutes.PRODUCT_EDITOR,
-                            arguments = listOf(navArgument("productId") { type = NavType.LongType })
+                            arguments = listOf(
+                                navArgument("productId") { type = NavType.LongType },
+                                navArgument("duplicateFromId") {
+                                    type = NavType.LongType
+                                    defaultValue = 0L
+                                }
+                            )
                         ) { backStackEntry ->
                             val productId = backStackEntry.arguments?.getLong("productId") ?: 0L
+                            val duplicateFromId = backStackEntry.arguments?.getLong("duplicateFromId") ?: 0L
                             val existing = if (productId > 0L) {
                                 uiState.recipes.firstOrNull { it.recipe.id == productId }
                             } else {
                                 null
                             }
+                            val duplicateSource = if (existing == null && duplicateFromId > 0L) {
+                                uiState.recipes.firstOrNull { it.recipe.id == duplicateFromId }
+                            } else {
+                                null
+                            }
                             RecipeEditorScreen(
                                 existingRecipe = existing,
+                                duplicateSource = duplicateSource,
                                 allIngredients = uiState.ingredients,
                                 allProducts = uiState.recipes,
                                 settings = uiState.settings,

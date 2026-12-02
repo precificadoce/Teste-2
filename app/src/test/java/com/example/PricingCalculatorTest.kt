@@ -66,4 +66,39 @@ class PricingCalculatorTest {
         assertEquals(250.0, est225.gramsConsumed, 0.001)
         assertEquals(2.5, est225.totalCost, 0.001)
     }
+
+    @Test
+    fun `includes waste correction factor on ingredients in batch cost`() {
+        val breakdown = PricingCalculator.calculateBreakdown(
+            ingredientsCost = 50.0,
+            packagingCost = 5.0,
+            prepTimeMinutes = 0,
+            hourlyRate = 0.0,
+            overheadPercent = 0.0,
+            profitMarkupPercent = 100.0,
+            cardFeePercent = 0.0,
+            yieldQuantity = 10.0,
+            yieldUnit = "unidades",
+            wastePercent = 10.0
+        )
+        // wasteCost = 10% of 50 = 5.0 -> totalBatchCost = 50 + 5 + 5 = 60.0
+        assertEquals(5.0, breakdown.wasteCost, 0.001)
+        assertEquals(10.0, breakdown.wastePercent, 0.001)
+        assertEquals(60.0, breakdown.totalBatchCost, 0.001)
+        assertEquals(6.0, breakdown.unitCost, 0.001)
+        assertEquals(12.0, breakdown.suggestedUnitPrice, 0.001)
+        assertEquals(6.0, breakdown.profitPerUnit, 0.001)
+    }
+
+    @Test
+    fun `singularizes Portuguese yield units and formats yield display`() {
+        assertEquals("unidade", PricingCalculator.singularizeYieldUnit("unidades"))
+        assertEquals("pedaço", PricingCalculator.singularizeYieldUnit("pedaços"))
+        assertEquals("fatia", PricingCalculator.singularizeYieldUnit("fatias"))
+        assertEquals("porção", PricingCalculator.singularizeYieldUnit("porções"))
+        assertEquals("un", PricingCalculator.singularizeYieldUnit("un"))
+        assertEquals("1 unidade", PricingCalculator.formatYieldDisplay(1.0, "unidades"))
+        assertEquals("3 unidades", PricingCalculator.formatYieldDisplay(3.0, "unidades"))
+        assertEquals("12 pedaços", PricingCalculator.formatYieldDisplay(12.0, "pedaços"))
+    }
 }

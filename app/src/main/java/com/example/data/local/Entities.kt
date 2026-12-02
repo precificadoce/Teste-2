@@ -29,6 +29,7 @@ data class RecipeEntity(
     val gasMinutes: Int = 0,
     val ovenTempCelsius: Int = 180,
     val packagingCost: Double,
+    val wastePercent: Double = 0.0,
     val overheadPercent: Double,
     val profitMarkupPercent: Double,
     val cardFeePercent: Double,

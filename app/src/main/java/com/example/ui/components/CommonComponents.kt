@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -12,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -684,37 +687,133 @@ fun ProductPhotoPickerSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CostBarLegend(modifier: Modifier = Modifier) {
+    val legendItems = listOf(
+        "Insumos" to ChartIngredients,
+        "Gás/Ind." to ChartOverhead,
+        "Mão obra" to ChartLabor,
+        "Emb." to ChartPackaging,
+        "Taxa" to ChartFee,
+        "Lucro" to ChartProfit
+    )
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        legendItems.forEach { (label, color) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CostStackedBar(
     breakdown: RecipePricingBreakdown,
     modifier: Modifier = Modifier,
-    height: Dp = 8.dp
+    height: Dp = 8.dp,
+    showDetailsOnTap: Boolean = true
 ) {
+    var showTooltip by remember { mutableStateOf(false) }
     val total = breakdown.finalSellingTotal.takeIf { it > 0.0 } ?: 1.0
-    val segments = listOf(
-        ChartIngredients to (breakdown.ingredientsCost / total).toFloat(),
-        ChartOverhead to ((breakdown.overheadCost + breakdown.gasCost) / total).toFloat(),
-        ChartLabor to (breakdown.laborCost / total).toFloat(),
-        ChartPackaging to (breakdown.packagingCost / total).toFloat(),
-        ChartFee to (breakdown.cardFeeCost / total).toFloat(),
-        ChartProfit to (breakdown.desiredProfit / total).toFloat()
-    ).filter { it.second > 0.005f }
+    val items = listOf(
+        Triple("Insumos", ChartIngredients, breakdown.ingredientsCost + breakdown.wasteCost),
+        Triple("Gás / Ind.", ChartOverhead, breakdown.overheadCost + breakdown.gasCost),
+        Triple("Mão de obra", ChartLabor, breakdown.laborCost),
+        Triple("Embalagem", ChartPackaging, breakdown.packagingCost),
+        Triple("Taxa", ChartFee, breakdown.cardFeeCost),
+        Triple("Lucro", ChartProfit, breakdown.desiredProfit)
+    ).filter { it.third > 0.0 }
 
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(999.dp))
-    ) {
-        var currentX = 0f
-        segments.forEach { (color, fraction) ->
-            val segmentWidth = size.width * fraction
-            drawRect(
-                color = color,
-                topLeft = Offset(currentX, 0f),
-                size = Size(segmentWidth, size.height)
-            )
-            currentX += segmentWidth
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (showDetailsOnTap) {
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { showTooltip = !showTooltip }
+                            .padding(vertical = 6.dp)
+                    } else {
+                        Modifier
+                    }
+                )
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(height)
+                    .clip(RoundedCornerShape(999.dp))
+            ) {
+                var currentX = 0f
+                items.forEach { (_, color, value) ->
+                    val fraction = (value / total).toFloat()
+                    if (fraction > 0.005f) {
+                        val segmentWidth = size.width * fraction
+                        drawRect(
+                            color = color,
+                            topLeft = Offset(currentX, 0f),
+                            size = Size(segmentWidth, size.height)
+                        )
+                        currentX += segmentWidth
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = showDetailsOnTap && showTooltip) {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+            ) {
+                FlowRow(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items.forEach { (label, color, value) ->
+                        val pct = (value / total) * 100.0
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                            )
+                            Text(
+                                text = "$label: ${PricingCalculator.formatBrl(value)} (${PricingCalculator.formatPercent(pct)})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -727,7 +826,7 @@ fun CostDonutChart(
 ) {
     val total = breakdown.finalSellingTotal.takeIf { it > 0.0 } ?: 1.0
     val slices = listOf(
-        Triple("Ingredientes", ChartIngredients, breakdown.ingredientsCost),
+        Triple("Ingredientes", ChartIngredients, breakdown.ingredientsCost + breakdown.wasteCost),
         Triple("Gás / Indiretos", ChartOverhead, breakdown.overheadCost + breakdown.gasCost),
         Triple("Mão de Obra", ChartLabor, breakdown.laborCost),
         Triple("Embalagem", ChartPackaging, breakdown.packagingCost),
