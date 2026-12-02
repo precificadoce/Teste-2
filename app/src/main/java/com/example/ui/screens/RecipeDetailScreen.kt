@@ -156,6 +156,14 @@ fun RecipeDetailScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Photo picker & camera first at the top of Ficha Técnica
+            item {
+                ProductPhotoPickerSection(
+                    photoPath = recipe.photoPath,
+                    onPhotoChanged = onPhotoChanged
+                )
+            }
+
             item {
                 Surface(
                     shape = MaterialTheme.shapes.large,
@@ -208,14 +216,6 @@ fun RecipeDetailScreen(
                         }
                     }
                 }
-            }
-
-            // Photo picker & camera directly on Ficha Técnica
-            item {
-                ProductPhotoPickerSection(
-                    photoPath = recipe.photoPath,
-                    onPhotoChanged = onPhotoChanged
-                )
             }
 
             // Print Ficha button

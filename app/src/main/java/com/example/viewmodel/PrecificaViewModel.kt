@@ -352,6 +352,17 @@ class PrecificaViewModel(
         }
     }
 
+    fun updateHeroPhoto(newPhotoPath: String?) {
+        val oldPath = uiState.value.settings.heroPhotoPath
+        viewModelScope.launch {
+            if (oldPath != null && oldPath != newPhotoPath) {
+                MediaAndPrintHelper.deletePhotoFile(oldPath)
+            }
+            settingsRepository.updateHeroPhotoPath(newPhotoPath)
+            _feedbackMessage.value = if (newPhotoPath == null) "Foto padrão restaurada." else "Foto da tela inicial atualizada!"
+        }
+    }
+
     fun updateGasCylinderConfig(
         cylinderType: GasCylinderType,
         cylinderPrice: Double,

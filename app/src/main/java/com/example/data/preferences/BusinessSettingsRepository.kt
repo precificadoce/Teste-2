@@ -43,6 +43,7 @@ data class BusinessSettings(
     val defaultProfitMarkupPercent: Double = 100.0,
     val defaultCardFeePercent: Double = 4.99,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val heroPhotoPath: String? = null,
     val productCategories: List<String> = DEFAULT_PRODUCT_CATEGORIES,
     val ingredientCategories: List<String> = DEFAULT_INGREDIENT_CATEGORIES
 ) {
@@ -73,6 +74,7 @@ class BusinessSettingsRepository(private val context: Context) {
         val DEFAULT_PROFIT_MARKUP_PCT = doublePreferencesKey("default_profit_markup_pct")
         val DEFAULT_CARD_FEE_PCT = doublePreferencesKey("default_card_fee_pct")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val HERO_PHOTO_PATH = stringPreferencesKey("hero_photo_path")
         val PRODUCT_CATEGORIES = stringPreferencesKey("product_categories")
         val INGREDIENT_CATEGORIES = stringPreferencesKey("ingredient_categories")
     }
@@ -102,6 +104,7 @@ class BusinessSettingsRepository(private val context: Context) {
             defaultProfitMarkupPercent = prefs[Keys.DEFAULT_PROFIT_MARKUP_PCT] ?: 100.0,
             defaultCardFeePercent = prefs[Keys.DEFAULT_CARD_FEE_PCT] ?: 4.99,
             themeMode = ThemeMode.fromName(prefs[Keys.THEME_MODE]),
+            heroPhotoPath = prefs[Keys.HERO_PHOTO_PATH]?.takeIf { it.isNotBlank() },
             productCategories = decodeCategories(prefs[Keys.PRODUCT_CATEGORIES], DEFAULT_PRODUCT_CATEGORIES),
             ingredientCategories = decodeCategories(prefs[Keys.INGREDIENT_CATEGORIES], DEFAULT_INGREDIENT_CATEGORIES)
         )
@@ -155,6 +158,16 @@ class BusinessSettingsRepository(private val context: Context) {
                 minutes = 1,
                 baseGramsPer30MinAt180 = safeGrams
             ).costPerMinute
+        }
+    }
+
+    suspend fun updateHeroPhotoPath(path: String?) {
+        context.dataStore.edit { prefs ->
+            if (path.isNullOrBlank()) {
+                prefs.remove(Keys.HERO_PHOTO_PATH)
+            } else {
+                prefs[Keys.HERO_PHOTO_PATH] = path
+            }
         }
     }
 

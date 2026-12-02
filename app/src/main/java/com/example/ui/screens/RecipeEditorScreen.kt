@@ -57,14 +57,11 @@ import com.example.data.local.IngredientEntity
 import com.example.data.local.RecipeEntity
 import com.example.data.local.RecipeIngredientEntity
 import com.example.data.preferences.BusinessSettings
-import com.example.domain.GasCylinderType
 import com.example.domain.MeasurementUnit
 import com.example.domain.PricingCalculator
 import com.example.ui.components.EditablePercentSlider
-import com.example.ui.components.GasCylinderQuickConfigDialog
 import com.example.ui.components.ManageCategoriesDialog
 import com.example.ui.components.MoneyText
-import com.example.ui.components.OVEN_TEMP_PRESETS
 import com.example.ui.components.ProductPhotoPickerSection
 import com.example.viewmodel.PricedRecipe
 import kotlin.math.roundToInt
@@ -93,7 +90,6 @@ fun RecipeEditorScreen(
     settings: BusinessSettings,
     onSave: (RecipeEntity, List<RecipeIngredientEntity>) -> Unit,
     onQuickAddIngredient: (String, String, Double, String, Double) -> Unit,
-    onUpdateGasCylinder: (GasCylinderType, Double, Double) -> Unit,
     onAddProductCategory: (String) -> Unit,
     onRenameProductCategory: (String, String) -> Unit,
     onDeleteProductCategory: (String) -> Unit,
@@ -124,15 +120,8 @@ fun RecipeEditorScreen(
     var prepMinutesText by remember(existingRecipe?.recipe?.id) {
         mutableStateOf((existingRecipe?.recipe?.prepTimeMinutes ?: 45).toString())
     }
-    var gasMinutesText by remember(existingRecipe?.recipe?.id) {
-        val initialGas = existingRecipe?.let {
-            if (it.recipe.gasMinutes > 0) it.recipe.gasMinutes else it.breakdown.totalGasMinutes
-        } ?: 0
-        mutableStateOf(if (initialGas == 0) "" else initialGas.toString())
-    }
-    var ovenTempText by remember(existingRecipe?.recipe?.id) {
-        mutableStateOf((existingRecipe?.recipe?.ovenTempCelsius ?: settings.defaultOvenTempCelsius).toString())
-    }
+    val preservedGasMinutes = existingRecipe?.recipe?.gasMinutes ?: 0
+    val preservedOvenTemp = existingRecipe?.recipe?.ovenTempCelsius ?: settings.defaultOvenTempCelsius
     var packagingCostText by remember(existingRecipe?.recipe?.id) {
         mutableStateOf(existingRecipe?.recipe?.packagingCost?.toString() ?: "0")
     }
@@ -174,7 +163,6 @@ fun RecipeEditorScreen(
     var showQuickIngredientDialog by remember { mutableStateOf(false) }
     var showProductCategoryManager by remember { mutableStateOf(false) }
     var showIngredientCategoryManager by remember { mutableStateOf(false) }
-    var showGasConfigDialog by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     val availableSubProducts = remember(allProducts, existingRecipe?.recipe?.id) {
@@ -183,8 +171,6 @@ fun RecipeEditorScreen(
 
     val parsedYield = yieldQuantityText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0
     val parsedMinutes = prepMinutesText.toIntOrNull()?.coerceAtLeast(0) ?: 0
-    val parsedGasMinutes = gasMinutesText.toIntOrNull()?.coerceAtLeast(0) ?: 0
-    val parsedOvenTemp = ovenTempText.toIntOrNull()?.coerceIn(100, 320) ?: 180
     val parsedPackaging = packagingCostText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
 
     val ingredientsCost = draftLines.sumOf { line ->
@@ -201,8 +187,8 @@ fun RecipeEditorScreen(
     }
 
     val gasEstimate = settings.estimateGas(
-        minutes = parsedGasMinutes,
-        ovenTempCelsius = parsedOvenTemp
+        minutes = preservedGasMinutes,
+        ovenTempCelsius = preservedOvenTemp
     )
 
     val liveBreakdown = PricingCalculator.calculateBreakdown(
@@ -215,7 +201,7 @@ fun RecipeEditorScreen(
         cardFeePercent = cardFeePercent,
         yieldQuantity = parsedYield,
         yieldUnit = yieldUnit,
-        gasMinutes = parsedGasMinutes,
+        gasMinutes = preservedGasMinutes,
         gasCostPerMinute = gasEstimate.costPerMinute,
         ovenTempCelsius = gasEstimate.ovenTempCelsius,
         gasGramsConsumed = gasEstimate.gramsConsumed
@@ -247,8 +233,8 @@ fun RecipeEditorScreen(
                                     yieldQuantity = parsedYield,
                                     yieldUnit = yieldUnit.trim().ifBlank { "un" },
                                     prepTimeMinutes = parsedMinutes,
-                                    gasMinutes = parsedGasMinutes,
-                                    ovenTempCelsius = parsedOvenTemp,
+                                    gasMinutes = preservedGasMinutes,
+                                    ovenTempCelsius = preservedOvenTemp,
                                     packagingCost = parsedPackaging,
                                     overheadPercent = overheadPercent,
                                     profitMarkupPercent = profitMarkupPercent,
@@ -535,96 +521,34 @@ fun RecipeEditorScreen(
                 }
             }
 
-            // Production, Labor, Gas & Packaging
+            // Production & Packaging (Labor + Packaging only; Gas is calculated in Ficha Técnica)
             item {
                 Text("Produção e Embalagem", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = prepMinutesText,
-                            onValueChange = { prepMinutesText = it.filter { ch -> ch.isDigit() } },
-                            label = { Text("Tempo de mão de obra (min)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("product_labor_minutes_input")
-                        )
-                        OutlinedTextField(
-                            value = packagingCostText,
-                            onValueChange = { packagingCostText = it },
-                            label = { Text("Embalagem (R$)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("product_packaging_input")
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = gasMinutesText,
-                            onValueChange = { gasMinutesText = it.filter { ch -> ch.isDigit() } },
-                            label = { Text("Uso do gás (min)") },
-                            placeholder = { Text("0") },
-                            suffix = {
-                                Text(PricingCalculator.formatBrl(liveBreakdown.gasCost))
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1.35f)
-                                .testTag("product_gas_minutes_input")
-                        )
-                        OutlinedTextField(
-                            value = ovenTempText,
-                            onValueChange = { ovenTempText = it.filter { ch -> ch.isDigit() }.take(3) },
-                            label = { Text("Temp. (°C)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(0.85f)
-                                .testTag("product_oven_temp_input")
-                        )
-                    }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(OVEN_TEMP_PRESETS) { preset ->
-                            FilterChip(
-                                selected = parsedOvenTemp == preset,
-                                onClick = { ovenTempText = preset.toString() },
-                                label = { Text("${preset}°C") }
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Botijão ${settings.gasCylinderType.code} (${PricingCalculator.formatBrl(settings.gasCylinderPrice)}) · ~${PricingCalculator.formatQuantity(gasEstimate.gramsConsumed)}g",
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = { showGasConfigDialog = true }) {
-                                Text("Alterar botijão")
-                            }
-                        }
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = prepMinutesText,
+                        onValueChange = { prepMinutesText = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Tempo de mão de obra (min)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("product_labor_minutes_input")
+                    )
+                    OutlinedTextField(
+                        value = packagingCostText,
+                        onValueChange = { packagingCostText = it },
+                        label = { Text("Embalagem (R$)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("product_packaging_input")
+                    )
                 }
             }
 
@@ -754,14 +678,6 @@ fun RecipeEditorScreen(
             onRenameCategory = onRenameIngredientCategory,
             onDeleteCategory = onDeleteIngredientCategory,
             onDismiss = { showIngredientCategoryManager = false }
-        )
-    }
-
-    if (showGasConfigDialog) {
-        GasCylinderQuickConfigDialog(
-            settings = settings,
-            onDismiss = { showGasConfigDialog = false },
-            onSave = onUpdateGasCylinder
         )
     }
 }

@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,11 +27,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -35,9 +44,16 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +61,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,6 +76,7 @@ import com.example.ui.components.CostStackedBar
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.MoneyText
 import com.example.ui.components.SectionHeader
+import com.example.util.MediaAndPrintHelper
 import com.example.viewmodel.PrecificaUiState
 import com.example.viewmodel.PricedRecipe
 import java.io.File
@@ -72,6 +90,7 @@ fun DashboardScreen(
     onOpenProducts: () -> Unit,
     onOpenProductDetail: (Long) -> Unit,
     onOpenSettings: () -> Unit,
+    onHeroPhotoChanged: (String?) -> Unit,
     onLoadStarterCatalog: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -86,6 +105,8 @@ fun DashboardScreen(
             HeroBannerCard(
                 businessName = uiState.settings.businessName,
                 hourlyRate = uiState.settings.hourlyRate,
+                heroPhotoPath = uiState.settings.heroPhotoPath,
+                onHeroPhotoChanged = onHeroPhotoChanged,
                 onOpenSettings = onOpenSettings,
                 onNewProduct = onNewProduct
             )
@@ -223,9 +244,67 @@ fun DashboardScreen(
 private fun HeroBannerCard(
     businessName: String,
     hourlyRate: Double,
+    heroPhotoPath: String?,
+    onHeroPhotoChanged: (String?) -> Unit,
     onOpenSettings: () -> Unit,
     onNewProduct: () -> Unit
 ) {
+    val context = LocalContext.current
+    var showPhotoPickerDialog by remember { mutableStateOf(false) }
+    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            val savedPath = MediaAndPrintHelper.persistResizedPhotoFromUri(context, uri)
+            if (savedPath != null) {
+                onHeroPhotoChanged(savedPath)
+            }
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val file = pendingCameraFile
+        pendingCameraFile = null
+        if (success && file != null) {
+            val savedPath = MediaAndPrintHelper.persistResizedPhotoFromFile(context, file)
+            if (savedPath != null) {
+                onHeroPhotoChanged(savedPath)
+            }
+        } else {
+            file?.delete()
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val (uri, file) = MediaAndPrintHelper.createTempCameraUri(context)
+            pendingCameraFile = file
+            cameraLauncher.launch(uri)
+        }
+    }
+
+    fun launchCamera() {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            val (uri, file) = MediaAndPrintHelper.createTempCameraUri(context)
+            pendingCameraFile = file
+            cameraLauncher.launch(uri)
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    val hasCustomPhoto = !heroPhotoPath.isNullOrBlank() && File(heroPhotoPath).exists()
+
     Card(
         shape = MaterialTheme.shapes.large,
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -236,12 +315,21 @@ private fun HeroBannerCard(
                 .fillMaxWidth()
                 .height(216.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_patisserie_hero),
-                contentDescription = stringResource(R.string.hero_banner_desc),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
+            if (hasCustomPhoto) {
+                AsyncImage(
+                    model = File(heroPhotoPath!!),
+                    contentDescription = "Foto da capa de $businessName",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = R.drawable.img_patisserie_hero),
+                    contentDescription = stringResource(R.string.hero_banner_desc),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -278,19 +366,35 @@ private fun HeroBannerCard(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.35f))
-                            .testTag("dashboard_settings_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Configurações do negócio",
-                            tint = Color.White
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IconButton(
+                            onClick = { showPhotoPickerDialog = true },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.35f))
+                                .testTag("dashboard_hero_photo_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PhotoCamera,
+                                contentDescription = "Trocar foto da capa",
+                                tint = Color.White
+                            )
+                        }
+                        IconButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.35f))
+                                .testTag("dashboard_settings_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Configurações do negócio",
+                                tint = Color.White
+                            )
+                        }
                     }
                 }
 
@@ -337,6 +441,68 @@ private fun HeroBannerCard(
                 }
             }
         }
+    }
+
+    if (showPhotoPickerDialog) {
+        AlertDialog(
+            onDismissRequest = { showPhotoPickerDialog = false },
+            title = { Text("Foto da Tela Inicial") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Escolha uma foto do seu celular ou tire uma agora para personalizar a capa do app.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            showPhotoPickerDialog = false
+                            galleryLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("hero_pick_gallery_btn")
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Escolher do celular")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showPhotoPickerDialog = false
+                            launchCamera()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("hero_take_camera_btn")
+                    ) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Tirar foto com a câmera")
+                    }
+                    if (hasCustomPhoto) {
+                        TextButton(
+                            onClick = {
+                                showPhotoPickerDialog = false
+                                onHeroPhotoChanged(null)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Restaurar foto padrão", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPhotoPickerDialog = false }) {
+                    Text("Fechar")
+                }
+            }
+        )
     }
 }
 

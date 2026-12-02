@@ -256,6 +256,7 @@ fun PrecificaDoceApp(
                                 onOpenProducts = { navigateTopLevel(NavRoutes.PRODUCTS) },
                                 onOpenProductDetail = { id -> navController.navigate(NavRoutes.productDetail(id)) },
                                 onOpenSettings = { navController.navigate(NavRoutes.SETTINGS) },
+                                onHeroPhotoChanged = { viewModel.updateHeroPhoto(it) },
                                 onLoadStarterCatalog = { viewModel.loadStarterCatalog() }
                             )
                         }
@@ -386,9 +387,6 @@ fun PrecificaDoceApp(
                                 },
                                 onQuickAddIngredient = { name, cat, qty, unit, price ->
                                     viewModel.saveIngredient(0L, name, cat, qty, unit, price)
-                                },
-                                onUpdateGasCylinder = { type, price, grams ->
-                                    viewModel.updateGasCylinderConfig(type, price, grams)
                                 },
                                 onAddProductCategory = { viewModel.addProductCategory(it) },
                                 onRenameProductCategory = { oldName, newName -> viewModel.renameProductCategory(oldName, newName) },
