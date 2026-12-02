@@ -551,6 +551,21 @@ fun RecipeEditorScreen(
                 }
             }
 
+            // Cooking gas & oven temperature calculation above Production & Packaging
+            item {
+                GasCalculationEditorCard(
+                    selectedCylinder = selectedCylinder,
+                    onCylinderChange = { selectedCylinder = it },
+                    cylinderPriceText = cylinderPriceText,
+                    onCylinderPriceChange = { cylinderPriceText = it },
+                    gasMinutesText = gasMinutesText,
+                    onGasMinutesChange = { gasMinutesText = it },
+                    ovenTempText = ovenTempText,
+                    onOvenTempChange = { ovenTempText = it },
+                    baseGramsAt180 = baseGramsAt180
+                )
+            }
+
             // Production & Packaging
             item {
                 Text("Produção e Embalagem", style = MaterialTheme.typography.titleMedium)
@@ -580,22 +595,6 @@ fun RecipeEditorScreen(
                             .testTag("product_packaging_input")
                     )
                 }
-            }
-
-            // Cooking gas & oven temperature calculation in editor
-            item {
-                GasCalculationEditorCard(
-                    selectedCylinder = selectedCylinder,
-                    onCylinderChange = { selectedCylinder = it },
-                    cylinderPriceText = cylinderPriceText,
-                    onCylinderPriceChange = { cylinderPriceText = it },
-                    gasMinutesText = gasMinutesText,
-                    onGasMinutesChange = { gasMinutesText = it },
-                    ovenTempText = ovenTempText,
-                    onOvenTempChange = { ovenTempText = it },
-                    baseGramsAt180 = baseGramsAt180,
-                    onBaseGramsAt180Change = { baseGramsAt180 = it }
-                )
             }
 
             // Margins and Fees with tappable percentage values
