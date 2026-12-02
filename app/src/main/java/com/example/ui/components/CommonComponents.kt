@@ -461,6 +461,7 @@ fun ProductPhotoPickerSection(
     val context = LocalContext.current
     var pendingCameraFile by remember { mutableStateOf<File?>(null) }
     var showZoomDialog by remember { mutableStateOf(false) }
+    var showPhotoPickerDialog by remember { mutableStateOf(false) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -514,87 +515,142 @@ fun ProductPhotoPickerSection(
         }
     }
 
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    val hasPhoto = !photoPath.isNullOrBlank() && File(photoPath).exists()
+
+    if (hasPhoto) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(200.dp)
+                .clip(MaterialTheme.shapes.large)
+                .clickable { showZoomDialog = true }
         ) {
-            Text(
-                text = "Foto do Produto",
-                style = MaterialTheme.typography.titleMedium
+            AsyncImage(
+                model = File(photoPath!!),
+                contentDescription = "Foto do produto",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
-
-            if (!photoPath.isNullOrBlank() && File(photoPath).exists()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                        .clip(MaterialTheme.shapes.medium)
-                        .clickable { showZoomDialog = true }
-                ) {
-                    AsyncImage(
-                        model = File(photoPath),
-                        contentDescription = "Foto do produto",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    IconButton(
-                        onClick = { onPhotoChanged(null) },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.55f))
-                            .testTag("remove_photo_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Remover foto",
-                            tint = Color.White
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            IconButton(
+                onClick = { showPhotoPickerDialog = true },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.35f))
+                    .testTag("product_photo_picker_btn")
             ) {
-                OutlinedButton(
-                    onClick = {
-                        galleryLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("pick_gallery_photo_btn")
-                ) {
-                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Do celular", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(
+                    imageVector = Icons.Default.CameraAlt,
+                    contentDescription = "Alterar foto do produto",
+                    tint = Color.White
+                )
+            }
+        }
+    } else {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .clickable { showPhotoPickerDialog = true }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Foto do produto",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Toque na câmera para adicionar",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-
-                OutlinedButton(
-                    onClick = { launchCamera() },
+                IconButton(
+                    onClick = { showPhotoPickerDialog = true },
                     modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("take_camera_photo_btn")
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.35f))
+                        .testTag("product_photo_picker_btn")
                 ) {
-                    Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Câmera", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(
+                        imageVector = Icons.Default.CameraAlt,
+                        contentDescription = "Adicionar foto do produto",
+                        tint = Color.White
+                    )
                 }
             }
         }
+    }
+
+    if (showPhotoPickerDialog) {
+        AlertDialog(
+            onDismissRequest = { showPhotoPickerDialog = false },
+            title = { Text("Foto do Produto") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            showPhotoPickerDialog = false
+                            galleryLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("pick_gallery_photo_btn")
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Escolher do celular")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showPhotoPickerDialog = false
+                            launchCamera()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("take_camera_photo_btn")
+                    ) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Tirar foto com a câmera")
+                    }
+                    if (hasPhoto) {
+                        TextButton(
+                            onClick = {
+                                showPhotoPickerDialog = false
+                                onPhotoChanged(null)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("remove_photo_btn")
+                        ) {
+                            Text("Remover foto", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPhotoPickerDialog = false }) {
+                    Text("Fechar")
+                }
+            }
+        )
     }
 
     if (showZoomDialog && !photoPath.isNullOrBlank()) {

@@ -57,9 +57,11 @@ import com.example.data.local.IngredientEntity
 import com.example.data.local.RecipeEntity
 import com.example.data.local.RecipeIngredientEntity
 import com.example.data.preferences.BusinessSettings
+import com.example.domain.GasCylinderType
 import com.example.domain.MeasurementUnit
 import com.example.domain.PricingCalculator
 import com.example.ui.components.EditablePercentSlider
+import com.example.ui.components.GasCalculationEditorCard
 import com.example.ui.components.ManageCategoriesDialog
 import com.example.ui.components.MoneyText
 import com.example.ui.components.ProductPhotoPickerSection
@@ -88,7 +90,7 @@ fun RecipeEditorScreen(
     allIngredients: List<IngredientEntity>,
     allProducts: List<PricedRecipe>,
     settings: BusinessSettings,
-    onSave: (RecipeEntity, List<RecipeIngredientEntity>) -> Unit,
+    onSave: (RecipeEntity, List<RecipeIngredientEntity>, GasCylinderType, Double, Double) -> Unit,
     onQuickAddIngredient: (String, String, Double, String, Double) -> Unit,
     onAddProductCategory: (String) -> Unit,
     onRenameProductCategory: (String, String) -> Unit,
@@ -120,8 +122,27 @@ fun RecipeEditorScreen(
     var prepMinutesText by remember(existingRecipe?.recipe?.id) {
         mutableStateOf((existingRecipe?.recipe?.prepTimeMinutes ?: 45).toString())
     }
-    val preservedGasMinutes = existingRecipe?.recipe?.gasMinutes ?: 0
-    val preservedOvenTemp = existingRecipe?.recipe?.ovenTempCelsius ?: settings.defaultOvenTempCelsius
+    var selectedCylinder by remember(settings.gasCylinderType) {
+        mutableStateOf(settings.gasCylinderType)
+    }
+    var cylinderPriceText by remember(settings.gasCylinderPrice) {
+        mutableStateOf(
+            if (settings.gasCylinderPrice % 1.0 == 0.0) {
+                settings.gasCylinderPrice.toLong().toString()
+            } else {
+                settings.gasCylinderPrice.toString()
+            }
+        )
+    }
+    var baseGramsAt180 by remember(settings.gasGramsPer30MinAt180) {
+        mutableDoubleStateOf(settings.gasGramsPer30MinAt180)
+    }
+    var gasMinutesText by remember(existingRecipe?.recipe?.id) {
+        mutableStateOf((existingRecipe?.recipe?.gasMinutes ?: 0).toString())
+    }
+    var ovenTempText by remember(existingRecipe?.recipe?.id, settings.defaultOvenTempCelsius) {
+        mutableStateOf((existingRecipe?.recipe?.ovenTempCelsius ?: settings.defaultOvenTempCelsius).toString())
+    }
     var packagingCostText by remember(existingRecipe?.recipe?.id) {
         mutableStateOf(existingRecipe?.recipe?.packagingCost?.toString() ?: "0")
     }
@@ -172,6 +193,9 @@ fun RecipeEditorScreen(
     val parsedYield = yieldQuantityText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0
     val parsedMinutes = prepMinutesText.toIntOrNull()?.coerceAtLeast(0) ?: 0
     val parsedPackaging = packagingCostText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+    val parsedCylinderPrice = cylinderPriceText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+    val parsedGasMinutes = gasMinutesText.toIntOrNull()?.coerceAtLeast(0) ?: 0
+    val parsedOvenTemp = ovenTempText.toIntOrNull()?.coerceIn(100, 320) ?: 180
 
     val ingredientsCost = draftLines.sumOf { line ->
         when (line) {
@@ -186,9 +210,12 @@ fun RecipeEditorScreen(
         }
     }
 
-    val gasEstimate = settings.estimateGas(
-        minutes = preservedGasMinutes,
-        ovenTempCelsius = preservedOvenTemp
+    val gasEstimate = PricingCalculator.calculateGasConsumption(
+        cylinderPrice = parsedCylinderPrice,
+        cylinderType = selectedCylinder,
+        ovenTempCelsius = parsedOvenTemp,
+        minutes = parsedGasMinutes,
+        baseGramsPer30MinAt180 = baseGramsAt180
     )
 
     val liveBreakdown = PricingCalculator.calculateBreakdown(
@@ -201,7 +228,7 @@ fun RecipeEditorScreen(
         cardFeePercent = cardFeePercent,
         yieldQuantity = parsedYield,
         yieldUnit = yieldUnit,
-        gasMinutes = preservedGasMinutes,
+        gasMinutes = parsedGasMinutes,
         gasCostPerMinute = gasEstimate.costPerMinute,
         ovenTempCelsius = gasEstimate.ovenTempCelsius,
         gasGramsConsumed = gasEstimate.gramsConsumed
@@ -233,8 +260,8 @@ fun RecipeEditorScreen(
                                     yieldQuantity = parsedYield,
                                     yieldUnit = yieldUnit.trim().ifBlank { "un" },
                                     prepTimeMinutes = parsedMinutes,
-                                    gasMinutes = preservedGasMinutes,
-                                    ovenTempCelsius = preservedOvenTemp,
+                                    gasMinutes = parsedGasMinutes,
+                                    ovenTempCelsius = parsedOvenTemp,
                                     packagingCost = parsedPackaging,
                                     overheadPercent = overheadPercent,
                                     profitMarkupPercent = profitMarkupPercent,
@@ -263,7 +290,10 @@ fun RecipeEditorScreen(
                                             gasMinutes = 0
                                         )
                                     }
-                                }
+                                },
+                                selectedCylinder,
+                                parsedCylinderPrice,
+                                baseGramsAt180
                             )
                         },
                         modifier = Modifier.testTag("editor_save_btn")
@@ -339,6 +369,14 @@ fun RecipeEditorScreen(
                 }
             }
 
+            // Product photo first at the top, matching Ficha Técnica
+            item {
+                ProductPhotoPickerSection(
+                    photoPath = photoPath,
+                    onPhotoChanged = { photoPath = it }
+                )
+            }
+
             item {
                 OutlinedTextField(
                     value = name,
@@ -406,14 +444,6 @@ fun RecipeEditorScreen(
                             .testTag("product_yield_unit_input")
                     )
                 }
-            }
-
-            // Product photo from gallery or camera
-            item {
-                ProductPhotoPickerSection(
-                    photoPath = photoPath,
-                    onPhotoChanged = { photoPath = it }
-                )
             }
 
             // Ingredients & Sub-products Section
@@ -521,7 +551,7 @@ fun RecipeEditorScreen(
                 }
             }
 
-            // Production & Packaging (Labor + Packaging only; Gas is calculated in Ficha Técnica)
+            // Production & Packaging
             item {
                 Text("Produção e Embalagem", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
@@ -550,6 +580,22 @@ fun RecipeEditorScreen(
                             .testTag("product_packaging_input")
                     )
                 }
+            }
+
+            // Cooking gas & oven temperature calculation in editor
+            item {
+                GasCalculationEditorCard(
+                    selectedCylinder = selectedCylinder,
+                    onCylinderChange = { selectedCylinder = it },
+                    cylinderPriceText = cylinderPriceText,
+                    onCylinderPriceChange = { cylinderPriceText = it },
+                    gasMinutesText = gasMinutesText,
+                    onGasMinutesChange = { gasMinutesText = it },
+                    ovenTempText = ovenTempText,
+                    onOvenTempChange = { ovenTempText = it },
+                    baseGramsAt180 = baseGramsAt180,
+                    onBaseGramsAt180Change = { baseGramsAt180 = it }
+                )
             }
 
             // Margins and Fees with tappable percentage values

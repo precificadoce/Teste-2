@@ -334,18 +334,6 @@ fun PrecificaDoceApp(
                                         viewModel.updateProductPhoto(it.recipe.id, it.recipe.photoPath, newPath)
                                     }
                                 },
-                                onUpdateGasUsage = { gasMins, tempC, cylType, cylPrice, baseGrams ->
-                                    priced?.let {
-                                        viewModel.updateGasAndProductUsage(
-                                            recipeId = it.recipe.id,
-                                            gasMinutes = gasMins,
-                                            ovenTempCelsius = tempC,
-                                            cylinderType = cylType,
-                                            cylinderPrice = cylPrice,
-                                            gramsPer30MinAt180 = baseGrams
-                                        )
-                                    }
-                                },
                                 onDelete = { id ->
                                     viewModel.deleteRecipe(id, priced?.recipe?.photoPath) {
                                         navController.popBackStack()
@@ -380,8 +368,14 @@ fun PrecificaDoceApp(
                                 allIngredients = uiState.ingredients,
                                 allProducts = uiState.recipes,
                                 settings = uiState.settings,
-                                onSave = { recipe, items ->
-                                    viewModel.saveRecipe(recipe, items) {
+                                onSave = { recipe, items, cylType, cylPrice, baseGrams ->
+                                    viewModel.saveRecipe(
+                                        recipe = recipe,
+                                        items = items,
+                                        cylinderType = cylType,
+                                        cylinderPrice = cylPrice,
+                                        gramsPer30MinAt180 = baseGrams
+                                    ) {
                                         navController.popBackStack()
                                     }
                                 },

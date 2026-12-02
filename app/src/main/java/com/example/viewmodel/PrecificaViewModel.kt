@@ -264,9 +264,19 @@ class PrecificaViewModel(
     fun saveRecipe(
         recipe: RecipeEntity,
         items: List<RecipeIngredientEntity>,
+        cylinderType: GasCylinderType? = null,
+        cylinderPrice: Double? = null,
+        gramsPer30MinAt180: Double? = null,
         onSaved: (Long) -> Unit = {}
     ) {
         viewModelScope.launch {
+            if (cylinderType != null && cylinderPrice != null && gramsPer30MinAt180 != null) {
+                settingsRepository.updateGasCylinderConfig(
+                    cylinderType = cylinderType,
+                    cylinderPrice = cylinderPrice,
+                    gramsPer30MinAt180 = gramsPer30MinAt180
+                )
+            }
             val savedId = repository.saveRecipe(recipe, items)
             _feedbackMessage.value = if (recipe.id == 0L) "Produto salvo!" else "Produto atualizado!"
             onSaved(savedId)

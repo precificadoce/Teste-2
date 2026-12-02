@@ -46,42 +46,19 @@ val OVEN_TEMP_PRESETS = listOf(150, 180, 200, 220, 250)
 val GAS_CONSUMPTION_PRESETS_180 = listOf(150.0, 200.0, 250.0)
 
 @Composable
-fun GasCalculationFichaCard(
-    recipeId: Long,
-    initialGasMinutes: Int,
-    initialOvenTempCelsius: Int,
-    settings: BusinessSettings,
-    onApplyGasUpdate: (
-        gasMinutes: Int,
-        ovenTempCelsius: Int,
-        cylinderType: GasCylinderType,
-        cylinderPrice: Double,
-        gramsPer30MinAt180: Double
-    ) -> Unit,
+fun GasCalculationEditorCard(
+    selectedCylinder: GasCylinderType,
+    onCylinderChange: (GasCylinderType) -> Unit,
+    cylinderPriceText: String,
+    onCylinderPriceChange: (String) -> Unit,
+    gasMinutesText: String,
+    onGasMinutesChange: (String) -> Unit,
+    ovenTempText: String,
+    onOvenTempChange: (String) -> Unit,
+    baseGramsAt180: Double,
+    onBaseGramsAt180Change: (Double) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedCylinder by remember(settings.gasCylinderType) {
-        mutableStateOf(settings.gasCylinderType)
-    }
-    var cylinderPriceText by remember(settings.gasCylinderPrice) {
-        mutableStateOf(
-            if (settings.gasCylinderPrice % 1.0 == 0.0) {
-                settings.gasCylinderPrice.toLong().toString()
-            } else {
-                settings.gasCylinderPrice.toString()
-            }
-        )
-    }
-    var baseGramsAt180 by remember(settings.gasGramsPer30MinAt180) {
-        mutableDoubleStateOf(settings.gasGramsPer30MinAt180)
-    }
-    var ovenTempText by remember(recipeId, initialOvenTempCelsius) {
-        mutableStateOf(initialOvenTempCelsius.toString())
-    }
-    var gasMinutesText by remember(recipeId, initialGasMinutes) {
-        mutableStateOf(initialGasMinutes.toString())
-    }
-
     val parsedPrice = cylinderPriceText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
     val parsedTemp = ovenTempText.toIntOrNull()?.coerceIn(100, 320) ?: 180
     val parsedMinutes = gasMinutesText.toIntOrNull()?.coerceAtLeast(0) ?: 0
@@ -94,23 +71,16 @@ fun GasCalculationFichaCard(
         baseGramsPer30MinAt180 = baseGramsAt180
     )
 
-    val hasPendingChanges =
-        selectedCylinder != settings.gasCylinderType ||
-            kotlin.math.abs(parsedPrice - settings.gasCylinderPrice) > 0.001 ||
-            kotlin.math.abs(baseGramsAt180 - settings.gasGramsPer30MinAt180) > 0.1 ||
-            parsedTemp != initialOvenTempCelsius ||
-            parsedMinutes != initialGasMinutes
-
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
+        tonalElevation = 1.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("gas_calculation_card")
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -143,7 +113,7 @@ fun GasCalculationFichaCard(
                         val selected = type == selectedCylinder
                         FilterChip(
                             selected = selected,
-                            onClick = { selectedCylinder = type },
+                            onClick = { onCylinderChange(type) },
                             label = { Text(type.label) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary,
@@ -158,23 +128,23 @@ fun GasCalculationFichaCard(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = cylinderPriceText,
-                    onValueChange = { cylinderPriceText = it },
+                    onValueChange = onCylinderPriceChange,
                     label = { Text("Valor do botijão (R$)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier
                         .weight(1.2f)
-                        .testTag("ficha_cylinder_price_input")
+                        .testTag("editor_cylinder_price_input")
                 )
                 OutlinedTextField(
                     value = gasMinutesText,
-                    onValueChange = { gasMinutesText = it.filter { ch -> ch.isDigit() } },
+                    onValueChange = { onGasMinutesChange(it.filter { ch -> ch.isDigit() }) },
                     label = { Text("Uso do gás (min)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("ficha_gas_minutes_input")
+                        .testTag("product_gas_minutes_input")
                 )
             }
 
@@ -203,21 +173,21 @@ fun GasCalculationFichaCard(
                         items(OVEN_TEMP_PRESETS) { preset ->
                             FilterChip(
                                 selected = parsedTemp == preset,
-                                onClick = { ovenTempText = preset.toString() },
+                                onClick = { onOvenTempChange(preset.toString()) },
                                 label = { Text("${preset}°C") },
-                                modifier = Modifier.testTag("ficha_temp_chip_$preset")
+                                modifier = Modifier.testTag("editor_temp_chip_$preset")
                             )
                         }
                     }
                     OutlinedTextField(
                         value = ovenTempText,
-                        onValueChange = { ovenTempText = it.filter { ch -> ch.isDigit() }.take(3) },
+                        onValueChange = { onOvenTempChange(it.filter { ch -> ch.isDigit() }.take(3)) },
                         label = { Text("°C") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier
                             .width(78.dp)
-                            .testTag("ficha_oven_temp_input")
+                            .testTag("editor_oven_temp_input")
                     )
                 }
             }
@@ -233,7 +203,7 @@ fun GasCalculationFichaCard(
                         }
                         FilterChip(
                             selected = kotlin.math.abs(baseGramsAt180 - grams) < 1.0,
-                            onClick = { baseGramsAt180 = grams },
+                            onClick = { onBaseGramsAt180Change(grams) },
                             label = { Text(label) }
                         )
                     }
@@ -276,110 +246,6 @@ fun GasCalculationFichaCard(
                     }
                 }
             }
-
-            if (hasPendingChanges) {
-                Button(
-                    onClick = {
-                        onApplyGasUpdate(
-                            parsedMinutes,
-                            parsedTemp,
-                            selectedCylinder,
-                            parsedPrice,
-                            baseGramsAt180
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("apply_gas_calculation_btn")
-                ) {
-                    Text("Aplicar novo cálculo na ficha")
-                }
-            }
         }
     }
-}
-
-@Composable
-fun GasCylinderQuickConfigDialog(
-    settings: BusinessSettings,
-    onDismiss: () -> Unit,
-    onSave: (GasCylinderType, Double, Double) -> Unit
-) {
-    var cylinderType by remember { mutableStateOf(settings.gasCylinderType) }
-    var priceText by remember {
-        mutableStateOf(
-            if (settings.gasCylinderPrice % 1.0 == 0.0) {
-                settings.gasCylinderPrice.toLong().toString()
-            } else {
-                settings.gasCylinderPrice.toString()
-            }
-        )
-    }
-    var baseGrams by remember { mutableDoubleStateOf(settings.gasGramsPer30MinAt180) }
-    val parsedPrice = priceText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Botijão de Gás Atual") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Tipo de botijão", style = MaterialTheme.typography.labelMedium)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(GasCylinderType.entries) { type ->
-                        FilterChip(
-                            selected = type == cylinderType,
-                            onClick = { cylinderType = type },
-                            label = { Text(type.label) }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = priceText,
-                    onValueChange = { priceText = it },
-                    label = { Text("Valor pago no botijão (R$)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text("Consumo a 180°C (por 30 min)", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GAS_CONSUMPTION_PRESETS_180.forEach { grams ->
-                        FilterChip(
-                            selected = kotlin.math.abs(baseGrams - grams) < 1.0,
-                            onClick = { baseGrams = grams },
-                            label = { Text("${grams.toInt()}g") }
-                        )
-                    }
-                }
-                val est30 = PricingCalculator.calculateGasConsumption(
-                    cylinderPrice = parsedPrice,
-                    cylinderType = cylinderType,
-                    ovenTempCelsius = 180,
-                    minutes = 30,
-                    baseGramsPer30MinAt180 = baseGrams
-                )
-                Text(
-                    text = "A 180°C: ${PricingCalculator.formatBrl(est30.totalCost)} a cada 30 min (${baseGrams.toInt()}g)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(cylinderType, parsedPrice, baseGrams)
-                    onDismiss()
-                }
-            ) {
-                Text("Salvar")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
-            }
-        }
-    )
 }

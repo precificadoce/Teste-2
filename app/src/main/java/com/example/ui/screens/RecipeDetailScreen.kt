@@ -49,10 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.OrderQuoteItemEntity
 import com.example.data.preferences.BusinessSettings
-import com.example.domain.GasCylinderType
 import com.example.domain.PricingCalculator
 import com.example.ui.components.CostDonutChart
-import com.example.ui.components.GasCalculationFichaCard
 import com.example.ui.components.MoneyText
 import com.example.ui.components.ProductPhotoPickerSection
 import com.example.util.MediaAndPrintHelper
@@ -66,7 +64,6 @@ fun RecipeDetailScreen(
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
     onPhotoChanged: (String?) -> Unit,
-    onUpdateGasUsage: (Int, Int, GasCylinderType, Double, Double) -> Unit,
     onDelete: (Long) -> Unit,
     onCreateQuoteFromProduct: (String, OrderQuoteItemEntity) -> Unit,
     modifier: Modifier = Modifier
@@ -237,17 +234,6 @@ fun RecipeDetailScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Imprimir Ficha / Salvar PDF")
                 }
-            }
-
-            // Gas cylinder & temperature calculation directly on Ficha Técnica
-            item {
-                GasCalculationFichaCard(
-                    recipeId = recipe.id,
-                    initialGasMinutes = b.totalGasMinutes,
-                    initialOvenTempCelsius = recipe.ovenTempCelsius,
-                    settings = settings,
-                    onApplyGasUpdate = onUpdateGasUsage
-                )
             }
 
             // Donut Breakdown
