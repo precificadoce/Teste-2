@@ -53,6 +53,20 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Prepare google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -f app/google-services.json ]; then
+            echo "Using app/google-services.json from repository"
+          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "Restoring app/google-services.json from GitHub Secret GOOGLE_SERVICES_JSON"
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          else
+            echo "::error::app/google-services.json não encontrado no repositório! Envie o arquivo google-services.json para a pasta app/ no GitHub ou configure o Secret GOOGLE_SERVICES_JSON."
+            exit 1
+          fi
+
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon --no-configuration-cache --no-build-cache
 
