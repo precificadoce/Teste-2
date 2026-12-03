@@ -57,13 +57,22 @@ jobs:
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -f app/google-services.json ]; then
+          if [ -f "app/google-services.json" ]; then
             echo "Using app/google-services.json from repository"
+          elif [ -f "app/google-services (1).json" ]; then
+            echo "Using app/google-services (1).json from repository"
+            cp "app/google-services (1).json" app/google-services.json
+          elif [ -f "google-services.json" ]; then
+            echo "Moving google-services.json from repository root to app/"
+            cp "google-services.json" app/google-services.json
+          elif [ -f "google-services (1).json" ]; then
+            echo "Moving google-services (1).json from repository root to app/"
+            cp "google-services (1).json" app/google-services.json
           elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
             echo "Restoring app/google-services.json from GitHub Secret GOOGLE_SERVICES_JSON"
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           else
-            echo "::error::app/google-services.json não encontrado no repositório! Envie o arquivo google-services.json para a pasta app/ no GitHub ou configure o Secret GOOGLE_SERVICES_JSON."
+            echo "::error::app/google-services.json não encontrado no repositório! Envie o arquivo google-services.json (ou google-services (1).json) no GitHub ou configure o Secret GOOGLE_SERVICES_JSON."
             exit 1
           fi
 
