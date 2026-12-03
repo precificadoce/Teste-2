@@ -141,7 +141,7 @@ fun onGoogleSignInClicked(
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
     scope: CoroutineScope,
-    onAuthCancelled: () -> Unit = {}
+    onAuthCancelled: (String?) -> Unit = {}
 ) {
     val clientId = try {
         context.getString(R.string.default_web_client_id)
@@ -170,7 +170,8 @@ fun onGoogleSignInClicked(
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val detail = (e.errorMessage?.toString() ?: e.message)?.takeIf { it.isNotBlank() }
+            onAuthCancelled(detail)
         } catch (e: NoCredentialException) {
             Log.w("Auth", "No Google credentials found: ${e.errorMessage}", e)
             onAuthError(

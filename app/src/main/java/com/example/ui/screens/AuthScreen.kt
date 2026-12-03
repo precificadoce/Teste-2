@@ -228,8 +228,13 @@ fun AuthScreen(
                                     errorMessage = msg
                                 },
                                 scope = scope,
-                                onAuthCancelled = {
+                                onAuthCancelled = { detail ->
                                     isSigningIn = false
+                                    errorMessage = if (detail != null) {
+                                        "Login Google interrompido ($detail)."
+                                    } else {
+                                        "Login Google cancelado sem retorno da conta."
+                                    }
                                 }
                             )
                         },
