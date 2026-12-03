@@ -3,6 +3,8 @@ package com.example.data.remote
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -33,6 +35,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 
 enum class OperationType(val value: String) {
     CREATE("create"),
@@ -91,6 +94,46 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+@Suppress("DEPRECATION")
+private fun getAppSigningSha1Diagnostic(context: Context): String {
+    return try {
+        val pm = context.packageManager
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pm.getPackageInfo(
+                context.packageName,
+                PackageManager.GET_SIGNING_CERTIFICATES
+            )
+            info.signingInfo?.let { signingInfo ->
+                if (signingInfo.hasMultipleSigners()) {
+                    signingInfo.apkContentsSigners
+                } else {
+                    signingInfo.signingCertificateHistory
+                }
+            }
+        } else {
+            pm.getPackageInfo(
+                context.packageName,
+                PackageManager.GET_SIGNATURES
+            ).signatures
+        }
+        val certBytes = signatures?.firstOrNull()?.toByteArray() ?: return "indisponível"
+        val digest = MessageDigest.getInstance("SHA-1").digest(certBytes)
+        digest.joinToString(":") { byte -> "%02X".format(byte) }
+    } catch (e: Exception) {
+        "erro(${e.javaClass.simpleName})"
+    }
+}
+
+private fun formatSignInDiagnostic(context: Context, clientId: String): String {
+    val sha1 = getAppSigningSha1Diagnostic(context)
+    val shortClient = if (clientId.length > 26) {
+        "${clientId.take(15)}...${clientId.takeLast(12)}"
+    } else {
+        clientId
+    }
+    return "Pacote: ${context.packageName} | SHA-1 APK: $sha1 | WebClient: $shortClient"
 }
 
 fun attemptAutoSignIn(
@@ -170,7 +213,9 @@ fun onGoogleSignInClicked(
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            val detail = (e.errorMessage?.toString() ?: e.message)?.takeIf { it.isNotBlank() }
+            val rawDetail = (e.errorMessage?.toString() ?: e.message)?.takeIf { it.isNotBlank() }
+            val diagnostic = formatSignInDiagnostic(context, clientId)
+            val detail = if (rawDetail != null) "$rawDetail — $diagnostic" else diagnostic
             onAuthCancelled(detail)
         } catch (e: NoCredentialException) {
             Log.w("Auth", "No Google credentials found: ${e.errorMessage}", e)
@@ -179,8 +224,9 @@ fun onGoogleSignInClicked(
             )
         } catch (e: GetCredentialException) {
             Log.e("Auth", "Google Sign-In GetCredentialException [${e.type}]", e)
+            val diagnostic = formatSignInDiagnostic(context, clientId)
             onAuthError(
-                "Falha no login Google [${e.type}]: ${e.errorMessage ?: e.localizedMessage ?: "Erro desconhecido"}"
+                "Falha no login Google [${e.type}]: ${e.errorMessage ?: e.localizedMessage ?: "Erro desconhecido"} — $diagnostic"
             )
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)

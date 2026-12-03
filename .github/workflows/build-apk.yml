@@ -75,6 +75,10 @@ jobs:
             echo "::error::app/google-services.json não encontrado no repositório! Envie o arquivo google-services.json (ou google-services (1).json) no GitHub ou configure o Secret GOOGLE_SERVICES_JSON."
             exit 1
           fi
+          echo "--- Keystore SHA-1 used to sign APK ---"
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:" || true
+          echo "--- app/google-services.json OAuth summary ---"
+          grep -E '"project_id"|"package_name"|"certificate_hash"|"client_id"|"client_type"' app/google-services.json || true
 
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon --no-configuration-cache --no-build-cache
