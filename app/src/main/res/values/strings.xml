@@ -8,4 +8,5 @@
     <string name="hero_banner_desc">Ilustração artesanal de confeitaria com brigadeiros e batedor</string>
     <string name="empty_products_desc">Ilustração de tigela e caderno de produtos de confeitaria</string>
     <string name="local_storage_notice">Armazenamento local ativo: seus dados ficam salvos neste aparelho.</string>
+    <string name="cloud_sync_notice">Sincronização na nuvem ativa: suas alterações aparecem em tempo real no aplicativo e no computador.</string>
 </resources>

@@ -35,8 +35,8 @@ data class GasConsumptionEstimate(
 )
 
 data class PricedIngredientLine(
-    val ingredientId: Long?,
-    val subRecipeId: Long? = null,
+    val ingredientId: String?,
+    val subRecipeId: String? = null,
     val isProduct: Boolean = false,
     val name: String,
     val quantityUsed: Double,

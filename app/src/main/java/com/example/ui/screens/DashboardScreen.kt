@@ -90,7 +90,7 @@ fun DashboardScreen(
     onOpenCalculator: () -> Unit,
     onOpenQuotes: () -> Unit,
     onOpenProducts: () -> Unit,
-    onOpenProductDetail: (Long) -> Unit,
+    onOpenProductDetail: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onHeroPhotoChanged: (String?) -> Unit,
     onLoadStarterCatalog: () -> Unit,
@@ -103,6 +103,23 @@ fun DashboardScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (uiState.syncError != null) {
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = uiState.syncError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            }
+        }
+
         item {
             HeroBannerCard(
                 businessName = uiState.settings.businessName,

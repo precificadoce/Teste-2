@@ -43,7 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.local.IngredientEntity
+import com.example.data.remote.CloudIngredient
 import com.example.domain.MeasurementUnit
 import com.example.domain.PricingCalculator
 import com.example.ui.components.CategoryFilterRow
@@ -54,11 +54,11 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun IngredientsScreen(
-    ingredients: List<IngredientEntity>,
+    ingredients: List<CloudIngredient>,
     categories: List<String>,
-    onSaveIngredient: (Long, String, String, Double, String, Double) -> Unit,
-    onDeleteIngredient: (Long) -> Unit,
-    countUsages: suspend (Long) -> Int,
+    onSaveIngredient: (String, String, String, Double, String, Double) -> Unit,
+    onDeleteIngredient: (String) -> Unit,
+    countUsages: suspend (String) -> Int,
     onLoadStarterCatalog: () -> Unit,
     onAddCategory: (String) -> Unit,
     onRenameCategory: (String, String) -> Unit,
@@ -68,10 +68,10 @@ fun IngredientsScreen(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Todos") }
-    var editingIngredient by remember { mutableStateOf<IngredientEntity?>(null) }
+    var editingIngredient by remember { mutableStateOf<CloudIngredient?>(null) }
     var showFormDialog by remember(openCreateTrigger) { mutableStateOf(openCreateTrigger > 0) }
     var showCategoryManager by remember { mutableStateOf(false) }
-    var pendingDelete by remember { mutableStateOf<Pair<IngredientEntity, Int>?>(null) }
+    var pendingDelete by remember { mutableStateOf<Pair<CloudIngredient, Int>?>(null) }
     val scope = rememberCoroutineScope()
 
     val filterCategories = remember(categories) { listOf("Todos") + categories }
@@ -223,7 +223,7 @@ fun IngredientsScreen(
                 editingIngredient = null
             },
             onConfirm = { name, category, qty, unit, price ->
-                onSaveIngredient(editingIngredient?.id ?: 0L, name, category, qty, unit, price)
+                onSaveIngredient(editingIngredient?.id.orEmpty(), name, category, qty, unit, price)
                 showFormDialog = false
                 editingIngredient = null
             }
@@ -281,7 +281,7 @@ fun IngredientsScreen(
 
 @Composable
 fun IngredientFormDialog(
-    initial: IngredientEntity?,
+    initial: CloudIngredient?,
     categories: List<String>,
     onManageCategories: (() -> Unit)? = null,
     onDismiss: () -> Unit,

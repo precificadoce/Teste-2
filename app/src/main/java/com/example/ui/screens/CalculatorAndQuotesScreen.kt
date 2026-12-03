@@ -45,8 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.local.OrderQuoteItemEntity
 import com.example.data.preferences.BusinessSettings
+import com.example.data.remote.CloudQuoteItem
 import com.example.domain.PricingCalculator
 import com.example.ui.components.CostDonutChart
 import com.example.ui.components.EditablePercentSlider
@@ -74,8 +74,8 @@ fun QuotesScreen(
     recipes: List<PricedRecipe>,
     quotes: List<PricedQuote>,
     openCreateTrigger: Int,
-    onSaveQuote: (String, String, Double, Double, String, List<OrderQuoteItemEntity>) -> Unit,
-    onDeleteQuote: (Long) -> Unit,
+    onSaveQuote: (String, String, Double, Double, String, List<CloudQuoteItem>) -> Unit,
+    onDeleteQuote: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showNewQuoteDialog by remember(openCreateTrigger) { mutableStateOf(openCreateTrigger > 0) }
@@ -110,8 +110,8 @@ fun CalculatorAndQuotesScreen(
     recipes: List<PricedRecipe>,
     quotes: List<PricedQuote>,
     settings: BusinessSettings,
-    onSaveQuote: (String, String, Double, Double, String, List<OrderQuoteItemEntity>) -> Unit,
-    onDeleteQuote: (Long) -> Unit,
+    onSaveQuote: (String, String, Double, Double, String, List<CloudQuoteItem>) -> Unit,
+    onDeleteQuote: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -364,7 +364,7 @@ private fun QuotesListContent(
     quotes: List<PricedQuote>,
     hasProducts: Boolean,
     onCreateNewQuote: () -> Unit,
-    onDeleteQuote: (Long) -> Unit
+    onDeleteQuote: (String) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -475,7 +475,7 @@ private fun QuotesListContent(
 private fun CreateQuoteDialog(
     recipes: List<PricedRecipe>,
     onDismiss: () -> Unit,
-    onSave: (String, String, Double, Double, String, List<OrderQuoteItemEntity>) -> Unit
+    onSave: (String, String, Double, Double, String, List<CloudQuoteItem>) -> Unit
 ) {
     var customerName by remember { mutableStateOf("") }
     var eventDate by remember { mutableStateOf("") }
@@ -588,8 +588,8 @@ private fun CreateQuoteDialog(
             Button(
                 onClick = {
                     val items = selectedQuantities.filter { it.second > 0 }.map { (priced, qty) ->
-                        OrderQuoteItemEntity(
-                            quoteId = 0,
+                        CloudQuoteItem(
+                            quoteId = "",
                             recipeId = priced.recipe.id,
                             itemName = priced.recipe.name,
                             quantity = qty,

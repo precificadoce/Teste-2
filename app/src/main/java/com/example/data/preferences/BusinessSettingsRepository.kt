@@ -12,6 +12,7 @@ import com.example.domain.GasConsumptionEstimate
 import com.example.domain.GasCylinderType
 import com.example.domain.PricingCalculator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 
@@ -180,6 +181,22 @@ class BusinessSettingsRepository(private val context: Context) {
     suspend fun updateIngredientCategories(categories: List<String>) {
         context.dataStore.edit { prefs ->
             prefs[Keys.INGREDIENT_CATEGORIES] = encodeCategories(categories.ifEmpty { DEFAULT_INGREDIENT_CATEGORIES })
+        }
+    }
+
+    suspend fun getCurrentSettingsOnce(): BusinessSettings =
+        settingsFlow.first()
+
+    suspend fun hasMigratedToCloud(uid: String): Boolean {
+        val key = stringPreferencesKey("cloud_migrated_$uid")
+        val prefs = context.dataStore.data.first()
+        return prefs[key] == "true"
+    }
+
+    suspend fun markMigratedToCloud(uid: String) {
+        val key = stringPreferencesKey("cloud_migrated_$uid")
+        context.dataStore.edit { prefs ->
+            prefs[key] = "true"
         }
     }
 

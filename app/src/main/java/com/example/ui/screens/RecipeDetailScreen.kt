@@ -48,8 +48,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.local.OrderQuoteItemEntity
 import com.example.data.preferences.BusinessSettings
+import com.example.data.remote.CloudQuoteItem
 import com.example.domain.PricingCalculator
 import com.example.ui.components.CostDonutChart
 import com.example.ui.components.MoneyText
@@ -63,11 +63,11 @@ fun RecipeDetailScreen(
     pricedRecipe: PricedRecipe?,
     settings: BusinessSettings,
     onBack: () -> Unit,
-    onEdit: (Long) -> Unit,
-    onDuplicate: (Long) -> Unit,
+    onEdit: (String) -> Unit,
+    onDuplicate: (String) -> Unit,
     onPhotoChanged: (String?) -> Unit,
-    onDelete: (Long) -> Unit,
-    onCreateQuoteFromProduct: (String, OrderQuoteItemEntity) -> Unit,
+    onDelete: (String) -> Unit,
+    onCreateQuoteFromProduct: (String, CloudQuoteItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -377,8 +377,8 @@ fun RecipeDetailScreen(
                             onClick = {
                                 onCreateQuoteFromProduct(
                                     recipe.name,
-                                    OrderQuoteItemEntity(
-                                        quoteId = 0,
+                                    CloudQuoteItem(
+                                        quoteId = "",
                                         recipeId = recipe.id,
                                         itemName = recipe.name,
                                         quantity = simulatedQty,

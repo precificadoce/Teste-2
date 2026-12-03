@@ -54,10 +54,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.local.IngredientEntity
-import com.example.data.local.RecipeEntity
-import com.example.data.local.RecipeIngredientEntity
 import com.example.data.preferences.BusinessSettings
+import com.example.data.remote.CloudIngredient
+import com.example.data.remote.CloudRecipe
+import com.example.data.remote.CloudRecipeItem
 import com.example.domain.GasCylinderType
 import com.example.domain.MeasurementUnit
 import com.example.domain.PricingCalculator
@@ -74,7 +74,7 @@ private sealed class DraftItem {
     abstract val quantityUsed: Double
 
     data class IngredientItem(
-        val ingredient: IngredientEntity,
+        val ingredient: CloudIngredient,
         override val quantityUsed: Double,
         val unitUsed: MeasurementUnit
     ) : DraftItem()
@@ -90,10 +90,10 @@ private sealed class DraftItem {
 fun RecipeEditorScreen(
     existingRecipe: PricedRecipe?,
     duplicateSource: PricedRecipe? = null,
-    allIngredients: List<IngredientEntity>,
+    allIngredients: List<CloudIngredient>,
     allProducts: List<PricedRecipe>,
     settings: BusinessSettings,
-    onSave: (RecipeEntity, List<RecipeIngredientEntity>, GasCylinderType, Double, Double) -> Unit,
+    onSave: (CloudRecipe, List<CloudRecipeItem>, GasCylinderType, Double, Double) -> Unit,
     onQuickAddIngredient: (String, String, Double, String, Double) -> Unit,
     onAddProductCategory: (String) -> Unit,
     onRenameProductCategory: (String, String) -> Unit,
@@ -106,7 +106,7 @@ fun RecipeEditorScreen(
 ) {
     val context = LocalContext.current
     val sourceTemplate = existingRecipe ?: duplicateSource
-    val templateKey = "${existingRecipe?.recipe?.id ?: 0L}_${duplicateSource?.recipe?.id ?: 0L}"
+    val templateKey = "${existingRecipe?.recipe?.id.orEmpty()}_${duplicateSource?.recipe?.id.orEmpty()}"
 
     val editableCategories = remember(settings.productCategories, sourceTemplate?.recipe?.category) {
         val base = settings.productCategories.ifEmpty { listOf("Brigadeiros") }
@@ -276,7 +276,7 @@ fun RecipeEditorScreen(
                                 validationError = "Informe o nome do produto."
                                 return@TextButton
                             }
-                            val currentId = existingRecipe?.recipe?.id ?: 0L
+                            val currentId = existingRecipe?.recipe?.id.orEmpty()
                             val finalPhotoPath = if (
                                 existingRecipe == null &&
                                 duplicateSource != null &&
@@ -288,7 +288,7 @@ fun RecipeEditorScreen(
                                 photoPath
                             }
                             onSave(
-                                RecipeEntity(
+                                CloudRecipe(
                                     id = currentId,
                                     name = name.trim(),
                                     category = category,
@@ -307,18 +307,18 @@ fun RecipeEditorScreen(
                                 ),
                                 draftLines.map { line ->
                                     when (line) {
-                                        is DraftItem.IngredientItem -> RecipeIngredientEntity(
+                                        is DraftItem.IngredientItem -> CloudRecipeItem(
                                             recipeId = currentId,
-                                            itemType = RecipeIngredientEntity.TYPE_INGREDIENT,
+                                            itemType = CloudRecipeItem.TYPE_INGREDIENT,
                                             ingredientId = line.ingredient.id,
                                             subRecipeId = null,
                                             quantityUsed = line.quantityUsed,
                                             unitUsed = line.unitUsed.symbol,
                                             gasMinutes = 0
                                         )
-                                        is DraftItem.ProductItem -> RecipeIngredientEntity(
+                                        is DraftItem.ProductItem -> CloudRecipeItem(
                                             recipeId = currentId,
-                                            itemType = RecipeIngredientEntity.TYPE_PRODUCT,
+                                            itemType = CloudRecipeItem.TYPE_PRODUCT,
                                             ingredientId = null,
                                             subRecipeId = line.product.recipe.id,
                                             quantityUsed = line.quantityUsed,
@@ -779,10 +779,10 @@ fun RecipeEditorScreen(
 
 @Composable
 private fun PickIngredientOrProductDialog(
-    allIngredients: List<IngredientEntity>,
+    allIngredients: List<CloudIngredient>,
     allProducts: List<PricedRecipe>,
     onDismiss: () -> Unit,
-    onSelectIngredient: (IngredientEntity, Double, MeasurementUnit) -> Unit,
+    onSelectIngredient: (CloudIngredient, Double, MeasurementUnit) -> Unit,
     onSelectProduct: (PricedRecipe, Double) -> Unit,
     onOpenCreateNewIngredient: () -> Unit
 ) {

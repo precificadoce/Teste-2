@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.RestaurantMenu
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -75,11 +75,11 @@ object NavRoutes {
     const val CALCULATOR = "calculator"
     const val SETTINGS = "settings"
     const val PRODUCT_DETAIL = "product_detail/{productId}"
-    const val PRODUCT_EDITOR = "product_editor/{productId}?duplicateFromId={duplicateFromId}"
+    const val PRODUCT_EDITOR = "product_editor?productId={productId}&duplicateFromId={duplicateFromId}"
 
-    fun productDetail(productId: Long) = "product_detail/$productId"
-    fun productEditor(productId: Long = 0L, duplicateFromId: Long = 0L) =
-        "product_editor/$productId?duplicateFromId=$duplicateFromId"
+    fun productDetail(productId: String) = "product_detail/${Uri.encode(productId)}"
+    fun productEditor(productId: String = "", duplicateFromId: String = "") =
+        "product_editor?productId=${Uri.encode(productId)}&duplicateFromId=${Uri.encode(duplicateFromId)}"
 }
 
 private data class TopLevelDestination(
@@ -101,6 +101,7 @@ private val TOP_DESTINATIONS = listOf(
 @Composable
 fun PrecificaDoceApp(
     viewModel: PrecificaViewModel,
+    onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
@@ -160,7 +161,7 @@ fun PrecificaDoceApp(
                                 onClick = { navController.navigate(NavRoutes.SETTINGS) },
                                 modifier = Modifier.testTag("topbar_settings_btn")
                             ) {
-                                Icon(Icons.Outlined.Settings, contentDescription = "Ajustes")
+                                Icon(Icons.Filled.Settings, contentDescription = "Ajustes")
                             }
                         }
                     )
@@ -198,7 +199,7 @@ fun PrecificaDoceApp(
                 when (currentRoute) {
                     NavRoutes.PRODUCTS -> {
                         FloatingActionButton(
-                            onClick = { navController.navigate(NavRoutes.productEditor(0L)) },
+                            onClick = { navController.navigate(NavRoutes.productEditor()) },
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.testTag("fab_new_product")
@@ -274,7 +275,7 @@ fun PrecificaDoceApp(
                         composable(NavRoutes.HOME) {
                             DashboardScreen(
                                 uiState = uiState,
-                                onNewProduct = { navController.navigate(NavRoutes.productEditor(0L)) },
+                                onNewProduct = { navController.navigate(NavRoutes.productEditor()) },
                                 onNewIngredient = {
                                     navigateTopLevel(NavRoutes.INGREDIENTS)
                                     openIngredientDialogTrigger += 1
@@ -294,10 +295,10 @@ fun PrecificaDoceApp(
                                 recipes = uiState.recipes,
                                 categories = uiState.settings.productCategories,
                                 hasIngredients = uiState.ingredients.isNotEmpty(),
-                                onCreateProduct = { navController.navigate(NavRoutes.productEditor(0L)) },
+                                onCreateProduct = { navController.navigate(NavRoutes.productEditor()) },
                                 onOpenDetail = { id -> navController.navigate(NavRoutes.productDetail(id)) },
                                 onDuplicateProduct = { id ->
-                                    navController.navigate(NavRoutes.productEditor(productId = 0L, duplicateFromId = id))
+                                    navController.navigate(NavRoutes.productEditor(duplicateFromId = id))
                                 },
                                 onLoadStarterCatalog = { viewModel.loadStarterCatalog() },
                                 onAddCategory = { viewModel.addProductCategory(it) },
@@ -342,6 +343,9 @@ fun PrecificaDoceApp(
                         composable(NavRoutes.SETTINGS) {
                             SettingsScreen(
                                 settings = uiState.settings,
+                                userEmail = uiState.userEmail,
+                                userName = uiState.userName,
+                                onSignOut = onSignOut,
                                 onSaveSettings = { viewModel.updateSettings(it) },
                                 onAddProductCategory = { viewModel.addProductCategory(it) },
                                 onRenameProductCategory = { oldName, newName -> viewModel.renameProductCategory(oldName, newName) },
@@ -355,17 +359,17 @@ fun PrecificaDoceApp(
 
                         composable(
                             route = NavRoutes.PRODUCT_DETAIL,
-                            arguments = listOf(navArgument("productId") { type = NavType.LongType })
+                            arguments = listOf(navArgument("productId") { type = NavType.StringType })
                         ) { backStackEntry ->
-                            val productId = backStackEntry.arguments?.getLong("productId") ?: 0L
+                            val productId = backStackEntry.arguments?.getString("productId").orEmpty()
                             val priced = uiState.recipes.firstOrNull { it.recipe.id == productId }
                             RecipeDetailScreen(
                                 pricedRecipe = priced,
                                 settings = uiState.settings,
                                 onBack = { navController.popBackStack() },
-                                onEdit = { id -> navController.navigate(NavRoutes.productEditor(id)) },
+                                onEdit = { id -> navController.navigate(NavRoutes.productEditor(productId = id)) },
                                 onDuplicate = { id ->
-                                    navController.navigate(NavRoutes.productEditor(productId = 0L, duplicateFromId = id))
+                                    navController.navigate(NavRoutes.productEditor(duplicateFromId = id))
                                 },
                                 onPhotoChanged = { newPath ->
                                     priced?.let {
@@ -394,21 +398,24 @@ fun PrecificaDoceApp(
                         composable(
                             route = NavRoutes.PRODUCT_EDITOR,
                             arguments = listOf(
-                                navArgument("productId") { type = NavType.LongType },
+                                navArgument("productId") {
+                                    type = NavType.StringType
+                                    defaultValue = ""
+                                },
                                 navArgument("duplicateFromId") {
-                                    type = NavType.LongType
-                                    defaultValue = 0L
+                                    type = NavType.StringType
+                                    defaultValue = ""
                                 }
                             )
                         ) { backStackEntry ->
-                            val productId = backStackEntry.arguments?.getLong("productId") ?: 0L
-                            val duplicateFromId = backStackEntry.arguments?.getLong("duplicateFromId") ?: 0L
-                            val existing = if (productId > 0L) {
+                            val productId = backStackEntry.arguments?.getString("productId").orEmpty()
+                            val duplicateFromId = backStackEntry.arguments?.getString("duplicateFromId").orEmpty()
+                            val existing = if (productId.isNotBlank()) {
                                 uiState.recipes.firstOrNull { it.recipe.id == productId }
                             } else {
                                 null
                             }
-                            val duplicateSource = if (existing == null && duplicateFromId > 0L) {
+                            val duplicateSource = if (existing == null && duplicateFromId.isNotBlank()) {
                                 uiState.recipes.firstOrNull { it.recipe.id == duplicateFromId }
                             } else {
                                 null
@@ -431,7 +438,7 @@ fun PrecificaDoceApp(
                                     }
                                 },
                                 onQuickAddIngredient = { name, cat, qty, unit, price ->
-                                    viewModel.saveIngredient(0L, name, cat, qty, unit, price)
+                                    viewModel.saveIngredient("", name, cat, qty, unit, price)
                                 },
                                 onAddProductCategory = { viewModel.addProductCategory(it) },
                                 onRenameProductCategory = { oldName, newName -> viewModel.renameProductCategory(oldName, newName) },
